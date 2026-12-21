@@ -4,11 +4,10 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
 import 'package:loka/core/widgets/live_user_location_layer.dart';
-import 'package:loka/core/widgets/wfc_metric_pill.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
 import 'package:loka/features/explore/presentation/providers/location_provider.dart';
 
-class LokaMapView extends StatelessWidget {
+class LokaMapView extends StatefulWidget {
   const LokaMapView({
     super.key,
     required this.mapController,
@@ -23,6 +22,9 @@ class LokaMapView extends StatelessWidget {
     this.enableNetworkTiles = true,
   });
 
+  static const double initialMapZoom = 12.6;
+  static const double labelVisibleZoomThreshold = 14.2;
+
   final MapController mapController;
   final UserLocationState location;
   final List<CafeSpot> cafes;
@@ -33,6 +35,23 @@ class LokaMapView extends StatelessWidget {
   final bool isFollowingUser;
   final VoidCallback? onUserPan;
   final bool enableNetworkTiles;
+
+  @override
+  State<LokaMapView> createState() => _LokaMapViewState();
+}
+
+class _LokaMapViewState extends State<LokaMapView> {
+  bool _showCafeNames =
+      LokaMapView.initialMapZoom >= LokaMapView.labelVisibleZoomThreshold;
+
+  List<CafeSpot> get _orderedCafes {
+    if (widget.selectedCafeId == null) return widget.cafes;
+    final others = widget.cafes
+        .where((c) => c.id != widget.selectedCafeId)
+        .toList();
+    final selected = widget.cafes.where((c) => c.id == widget.selectedCafeId);
+    return [...others, ...selected];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,22 +68,30 @@ class LokaMapView extends StatelessWidget {
     return Stack(
       children: [
         FlutterMap(
-          mapController: mapController,
+          mapController: widget.mapController,
           options: MapOptions(
-            initialCenter: LatLng(location.latitude, location.longitude),
-            initialZoom: 12.6,
+            initialCenter: LatLng(
+              widget.location.latitude,
+              widget.location.longitude,
+            ),
+            initialZoom: LokaMapView.initialMapZoom,
             minZoom: 10.5,
             maxZoom: 18.0,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
-            onPositionChanged: (_, hasGesture) {
-              if (hasGesture) onUserPan?.call();
+            onPositionChanged: (camera, hasGesture) {
+              final shouldShowNames =
+                  camera.zoom >= LokaMapView.labelVisibleZoomThreshold;
+              if (shouldShowNames != _showCafeNames) {
+                setState(() => _showCafeNames = shouldShowNames);
+              }
+              if (hasGesture) widget.onUserPan?.call();
             },
-            onTap: (_, _) => onTapMapBackground(),
+            onTap: (_, _) => widget.onTapMapBackground(),
           ),
           children: [
-            if (enableNetworkTiles)
+            if (widget.enableNetworkTiles)
               TileLayer(
                 urlTemplate: osmTileUrl,
                 userAgentPackageName: 'id.loka.loka',
@@ -77,28 +104,33 @@ class LokaMapView extends StatelessWidget {
               )
             else
               Container(color: theme.colorScheme.surfaceContainerLow),
-            UserLocationAccuracyLayer(location: location),
+            UserLocationAccuracyLayer(location: widget.location),
             MarkerLayer(
-              markers: [
-                // Cafe markers (render selected pin last so it stays on top)
-                ..._orderedCafes.map(
-                  (cafe) => Marker(
-                    point: LatLng(cafe.latitude, cafe.longitude),
-                    width: 152,
-                    height: 44,
-                    alignment: Alignment.center,
-                    child: _CafeWifiMarker(
-                      cafe: cafe,
-                      isSelected: cafe.id == selectedCafeId,
-                      onTap: () => onSelectCafe(cafe),
+              markers: _orderedCafes
+                  .map(
+                    (cafe) => Marker(
+                      point: LatLng(cafe.latitude, cafe.longitude),
+                      width: _showCafeNames ? 180 : 36,
+                      height: _showCafeNames ? 42 : 36,
+                      // Keep the 36px cup center pinned on the exact coordinate
+                      // when expanding right to show the cafe name.
+                      alignment: _showCafeNames
+                          ? const Alignment(0.8, 0.0)
+                          : Alignment.center,
+                      child: _CafePinMarker(
+                        cafe: cafe,
+                        isSelected: cafe.id == widget.selectedCafeId,
+                        showLabel: _showCafeNames,
+                        onTap: () => widget.onSelectCafe(cafe),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  )
+                  .toList(),
             ),
             LiveUserLocationMarkerLayer(
-              location: location,
-              animatePulse: enableNetworkTiles && location.isLiveGps,
+              location: widget.location,
+              animatePulse:
+                  widget.enableNetworkTiles && widget.location.isLiveGps,
             ),
           ],
         ),
@@ -110,8 +142,8 @@ class LokaMapView extends StatelessWidget {
             children: [
               _MapControlButton(
                 tooltip: 'Gunakan lokasi GPS saat ini',
-                onPressed: onRequestGps,
-                child: location.isLocating
+                onPressed: widget.onRequestGps,
+                child: widget.location.isLocating
                     ? SizedBox(
                         width: 18,
                         height: 18,
@@ -121,11 +153,12 @@ class LokaMapView extends StatelessWidget {
                         ),
                       )
                     : Icon(
-                        location.isLiveGps && isFollowingUser
+                        widget.location.isLiveGps && widget.isFollowingUser
                             ? Icons.my_location_rounded
                             : Icons.location_searching_rounded,
                         size: 20,
-                        color: location.isLiveGps && isFollowingUser
+                        color:
+                            widget.location.isLiveGps && widget.isFollowingUser
                             ? theme.colorScheme.primary
                             : theme.colorScheme.onSurface,
                       ),
@@ -134,8 +167,8 @@ class LokaMapView extends StatelessWidget {
               _MapControlButton(
                 tooltip: 'Perbesar peta',
                 onPressed: () {
-                  final camera = mapController.camera;
-                  mapController.move(
+                  final camera = widget.mapController.camera;
+                  widget.mapController.move(
                     camera.center,
                     (camera.zoom + 1.0).clamp(10.5, 18.0),
                   );
@@ -146,8 +179,8 @@ class LokaMapView extends StatelessWidget {
               _MapControlButton(
                 tooltip: 'Perkecil peta',
                 onPressed: () {
-                  final camera = mapController.camera;
-                  mapController.move(
+                  final camera = widget.mapController.camera;
+                  widget.mapController.move(
                     camera.center,
                     (camera.zoom - 1.0).clamp(10.5, 18.0),
                   );
@@ -176,104 +209,112 @@ class LokaMapView extends StatelessWidget {
       ],
     );
   }
-
-  List<CafeSpot> get _orderedCafes {
-    if (selectedCafeId == null) return cafes;
-    final others = cafes.where((c) => c.id != selectedCafeId).toList();
-    final selected = cafes.where((c) => c.id == selectedCafeId);
-    return [...others, ...selected];
-  }
 }
 
-class _CafeWifiMarker extends StatelessWidget {
-  const _CafeWifiMarker({
+class _CafePinMarker extends StatelessWidget {
+  const _CafePinMarker({
     required this.cafe,
     required this.isSelected,
+    required this.showLabel,
     required this.onTap,
   });
 
+  static const Color _cafePinCoral = Color(0xFFD9483B);
+
   final CafeSpot cafe;
   final bool isSelected;
+  final bool showLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final semantic = context.lokaColors;
+    final isDark = theme.brightness == Brightness.dark;
+    final fillColor = isSelected ? theme.colorScheme.primary : _cafePinCoral;
+    final circleSize = isSelected ? 34.0 : 28.0;
+    final iconSize = isSelected ? 17.0 : 15.0;
 
-    final statusColor = switch (wifiTone(cafe.avgWifiDownMbps)) {
-      MetricTone.good => semantic.good,
-      MetricTone.moderate => semantic.moderate,
-      MetricTone.poor => semantic.poor,
-      MetricTone.neutral => theme.colorScheme.primary,
-    };
+    final pinIcon = SizedBox(
+      width: 36,
+      height: 36,
+      child: Center(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          width: circleSize,
+          height: circleSize,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: fillColor,
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33000000),
+                blurRadius: 5,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Icon(
+            Icons.local_cafe_rounded,
+            size: iconSize,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
 
-    final bgColor = isSelected
+    if (!showLabel) {
+      return GestureDetector(
+        onTap: onTap,
+        child: pinIcon,
+      );
+    }
+
+    final textColor = isSelected
         ? theme.colorScheme.primary
-        : theme.colorScheme.surface;
-    final fgColor = isSelected
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface;
+        : (isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B));
+    final haloColor = isDark
+        ? const Color(0xFF0F172A)
+        : Colors.white;
+    final baseStyle = theme.textTheme.labelSmall?.copyWith(
+      fontSize: 11.5,
+      height: 1.15,
+      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+    );
 
     return GestureDetector(
       onTap: onTap,
-      child: Center(
-        child: AnimatedScale(
-          scale: isSelected ? 1.08 : 1.0,
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(LokaRadii.pill),
-              border: Border.all(
-                color: isSelected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outline,
-                width: isSelected ? 1.5 : 1,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x22000000),
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          pinIcon,
+          const SizedBox(width: 4),
+          Expanded(
+            child: Stack(
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isSelected ? Colors.white : statusColor,
-                  ),
-                ),
-                const SizedBox(width: 5),
                 Text(
-                  '${cafe.avgWifiDownMbps.round()} Mbps',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: fgColor,
-                    fontWeight: FontWeight.w700,
+                  cafe.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: baseStyle?.copyWith(
+                    foreground: Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = 3.0
+                      ..color = haloColor,
                   ),
                 ),
-                if (cafe.hasMusholla) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.mosque_rounded,
-                    size: 12,
-                    color: isSelected
-                        ? theme.colorScheme.onPrimary
-                        : semantic.good,
-                  ),
-                ],
+                Text(
+                  cafe.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: baseStyle?.copyWith(color: textColor),
+                ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

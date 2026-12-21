@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:loka/app/app.dart';
 import 'package:loka/features/auth/data/auth_repository.dart';
@@ -20,8 +21,10 @@ import 'package:loka/features/contribute/data/wifi_speedtest_service.dart';
 import 'package:loka/features/contribute/presentation/screens/contribute_screen.dart';
 import 'package:loka/features/contribute/presentation/screens/speedtest_screen.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
+import 'package:loka/features/explore/presentation/providers/location_provider.dart';
 import 'package:loka/features/explore/presentation/providers/wfc_filter_provider.dart';
 import 'package:loka/features/explore/presentation/widgets/cafe_preview_carousel.dart';
+import 'package:loka/features/explore/presentation/widgets/loka_map_view.dart';
 import 'package:loka/features/routing/data/route_service.dart';
 
 class _FakeRouteService extends OsrmRouteService {
@@ -607,6 +610,83 @@ void main() {
       expect(find.text('Keluar'), findsOneWidget);
 
       mockAuth.dispose();
+    },
+  );
+
+  testWidgets(
+    'LokaMapView shows coffee-cup icons when zoomed out and reveals cafe names on zoom in',
+    (WidgetTester tester) async {
+      final mapController = MapController();
+      addTearDown(mapController.dispose);
+
+      const sampleCafe = CafeSpot(
+        id: 'cafe-pin-1',
+        name: 'Ruang Interaksi Coffee',
+        slug: 'ruang-interaksi-coffee',
+        tagline: 'Kopi nyaman buat kerja',
+        address: 'Jl. Indraprasta No. 1, Semarang',
+        district: 'Semarang Barat',
+        city: 'Semarang',
+        latitude: -6.9932,
+        longitude: 110.4203,
+        distanceMeters: 100,
+        avgWifiDownMbps: 0,
+        avgWifiUpMbps: 0,
+        outletAvailability: OutletAvailability.abundant,
+        noiseLevel: NoiseLevel.moderate,
+        minMenuPriceIdr: 20000,
+        openTime: '08:00',
+        closeTime: '22:00',
+        is24Hours: false,
+        isLateNight: false,
+        hasMusholla: false,
+        hasMeetingRoom: false,
+        hasIndoorAc: true,
+        hasOutdoorArea: false,
+        hasParkingMotor: true,
+        hasParkingCar: false,
+        coverPhotoUrl: '',
+        verifiedCount: 0,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LokaMapView(
+              mapController: mapController,
+              location: UserLocationState.semarangDefault,
+              cafes: const [sampleCafe],
+              selectedCafeId: null,
+              enableNetworkTiles: false,
+              onSelectCafe: (_) {},
+              onTapMapBackground: () {},
+              onRequestGps: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default zoom (12.6): only coffee-cup icon, no "0 Mbps", no cafe name label.
+      expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
+      expect(find.text('0 Mbps'), findsNothing);
+      expect(find.text('Ruang Interaksi Coffee'), findsNothing);
+
+      // Zoom in twice: 12.6 -> 13.6 -> 14.6 (>= 14.2 threshold) -> name appears.
+      await tester.tap(find.byTooltip('Perbesar peta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ruang Interaksi Coffee'), findsNothing);
+
+      await tester.tap(find.byTooltip('Perbesar peta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ruang Interaksi Coffee'), findsWidgets);
+      expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
+
+      // Zoom out once: 14.6 -> 13.6 (< 14.2 threshold) -> name hides again.
+      await tester.tap(find.byTooltip('Perkecil peta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ruang Interaksi Coffee'), findsNothing);
+      expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
     },
   );
 }

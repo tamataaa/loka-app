@@ -33,6 +33,7 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
   bool _isLoading = false;
   bool _showSteps = false;
   bool _followUserGps = false;
+  int _routeRequestSeq = 0;
 
   LatLng get _destination =>
       LatLng(widget.cafe.latitude, widget.cafe.longitude);
@@ -60,6 +61,7 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
   }
 
   Future<void> _loadRoute({TravelMode? modeOverride}) async {
+    final requestId = ++_routeRequestSeq;
     final activeMode = modeOverride ?? _travelMode;
     final location = ref.read(locationProvider);
     final origin = LatLng(location.latitude, location.longitude);
@@ -78,7 +80,7 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
           mode: activeMode,
         );
 
-    if (!mounted) return;
+    if (!mounted || requestId != _routeRequestSeq) return;
     setState(() {
       _route = result;
       _isLoading = false;
@@ -96,7 +98,7 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
         _mapController.fitCamera(
           CameraFit.bounds(
             bounds: bounds,
-            padding: const EdgeInsets.fromLTRB(56, 120, 56, 240),
+            padding: const EdgeInsets.fromLTRB(80, 128, 80, 250),
           ),
         );
       } catch (_) {

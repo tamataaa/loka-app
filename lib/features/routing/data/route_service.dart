@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,11 +9,17 @@ import 'package:latlong2/latlong.dart';
 import 'package:loka/core/utils/geo_utils.dart';
 
 enum TravelMode {
-  driving('driving', 'Motor / Mobil', Icons.directions_car_rounded),
-  walking('foot', 'Jalan Kaki', Icons.directions_walk_rounded);
+  driving('routed-car', 'driving', 'Motor / Mobil', Icons.directions_car_rounded),
+  walking('routed-foot', 'foot', 'Jalan Kaki', Icons.directions_walk_rounded);
 
-  const TravelMode(this.osrmProfile, this.label, this.icon);
+  const TravelMode(
+    this.routedService,
+    this.osrmProfile,
+    this.label,
+    this.icon,
+  );
 
+  final String routedService;
   final String osrmProfile;
   final String label;
   final IconData icon;
@@ -57,11 +64,19 @@ class CafeRouteResult {
 }
 
 /// Fetches road-following routes and turn-by-turn steps directly inside Loka
-/// using the public OSRM API, with a graceful straight-line fallback if offline.
+/// using dedicated FOSSGIS OSRM backends with Indonesian urban ETA calibration
+/// and a graceful straight-line fallback if offline.
 class OsrmRouteService {
   OsrmRouteService({http.Client? client}) : _injectedClient = client;
 
   final http.Client? _injectedClient;
+
+  static const double _walkingSpeedMps = 1.28; // ~4.6 km/h (urban ID walking)
+  static const double _maxReasonableWalkSpeedMps = 1.45; // ~5.2 km/h
+  static const double _drivingUrbanCeilingMps = 11.2; // ~40 km/h urban arterial
+  static const double _drivingFallbackSpeedMps = 9.5; // ~34 km/h
+  static const double _drivingOsrmScaleFactor = 1.35;
+  static const double _secondsPerTurn = 8.0;
 
   Future<CafeRouteResult> fetchRoute({
     required LatLng origin,
@@ -72,37 +87,152 @@ class OsrmRouteService {
     final client = _injectedClient ?? http.Client();
 
     try {
-      final uri = Uri.parse(
-        'https://router.project-osrm.org/route/v1/${mode.osrmProfile}/'
-        '${origin.longitude},${origin.latitude};'
-        '${destination.longitude},${destination.latitude}'
-        '?overview=full&geometries=geojson&steps=true',
-      );
+      final coords =
+          '${origin.longitude},${origin.latitude};'
+          '${destination.longitude},${destination.latitude}';
+      const query =
+          '?overview=full&geometries=geojson&steps=true&alternatives=true';
 
+      if (mode == TravelMode.walking) {
+        final straightLineMeters = calculateDistanceMeters(
+          lat1: origin.latitude,
+          lng1: origin.longitude,
+          lat2: destination.latitude,
+          lng2: destination.longitude,
+        );
+
+        final footUri = Uri.parse(
+          'https://routing.openstreetmap.de/routed-foot/route/v1/foot/$coords$query',
+        );
+        CafeRouteResult? bestRoute = await _tryFetchAndParse(
+          client: client,
+          uri: footUri,
+          origin: origin,
+          destination: destination,
+          mode: mode,
+        );
+
+        // Many urban Indonesian streets lack OSM sidewalk tags, causing
+        // `routed-foot` to detour heavily. Compare against non-toll `routed-bike`
+        // when `routed-foot` fails or detours past 1.35x straight-line distance.
+        final needsShorterCheck =
+            bestRoute == null ||
+            (straightLineMeters > 100 &&
+                bestRoute.distanceMeters > straightLineMeters * 1.35);
+
+        if (needsShorterCheck) {
+          final bikeUri = Uri.parse(
+            'https://routing.openstreetmap.de/routed-bike/route/v1/bicycle/$coords$query',
+          );
+          final bikeCandidate = await _tryFetchAndParse(
+            client: client,
+            uri: bikeUri,
+            origin: origin,
+            destination: destination,
+            mode: mode,
+          );
+          if (bikeCandidate != null &&
+              (bestRoute == null ||
+                  bikeCandidate.distanceMeters < bestRoute.distanceMeters)) {
+            bestRoute = bikeCandidate;
+          }
+        }
+
+        if (bestRoute != null) return bestRoute;
+
+        final fallbackDriveUri = Uri.parse(
+          'https://router.project-osrm.org/route/v1/driving/$coords$query',
+        );
+        final fallbackParsed = await _tryFetchAndParse(
+          client: client,
+          uri: fallbackDriveUri,
+          origin: origin,
+          destination: destination,
+          mode: mode,
+        );
+        if (fallbackParsed != null) return fallbackParsed;
+
+        return _buildFallbackRoute(origin, destination, mode);
+      }
+
+      // Driving: try FOSSGIS car backend first, then project-osrm fallback.
+      final candidateUris = <Uri>[
+        Uri.parse(
+          'https://routing.openstreetmap.de/${mode.routedService}/route/v1/${mode.osrmProfile}/$coords$query',
+        ),
+        Uri.parse(
+          'https://router.project-osrm.org/route/v1/${mode.osrmProfile}/$coords$query',
+        ),
+      ];
+
+      for (final uri in candidateUris) {
+        final parsed = await _tryFetchAndParse(
+          client: client,
+          uri: uri,
+          origin: origin,
+          destination: destination,
+          mode: mode,
+        );
+        if (parsed != null) return parsed;
+      }
+
+      return _buildFallbackRoute(origin, destination, mode);
+    } catch (_) {
+      return _buildFallbackRoute(origin, destination, mode);
+    } finally {
+      if (ownsClient) {
+        client.close();
+      }
+    }
+  }
+
+  Future<CafeRouteResult?> _tryFetchAndParse({
+    required http.Client client,
+    required Uri uri,
+    required LatLng origin,
+    required LatLng destination,
+    required TravelMode mode,
+  }) async {
+    try {
       final response = await client
           .get(uri, headers: const {'User-Agent': 'id.loka.loka'})
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode != 200) {
-        return _buildFallbackRoute(origin, destination, mode);
+        return null;
       }
 
       final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {
-        return _buildFallbackRoute(origin, destination, mode);
+        return null;
       }
 
       final routes = decoded['routes'];
       if (routes is! List || routes.isEmpty) {
-        return _buildFallbackRoute(origin, destination, mode);
+        return null;
       }
 
-      final route = routes.first;
-      if (route is! Map<String, dynamic>) {
-        return _buildFallbackRoute(origin, destination, mode);
+      Map<String, dynamic>? chosenRoute;
+      if (mode == TravelMode.walking) {
+        double bestDistance = double.infinity;
+        for (final candidate in routes) {
+          if (candidate is! Map<String, dynamic>) continue;
+          final dist = (candidate['distance'] as num?)?.toDouble();
+          if (dist != null && dist < bestDistance) {
+            bestDistance = dist;
+            chosenRoute = candidate;
+          }
+        }
+      }
+      chosenRoute ??= routes.first is Map<String, dynamic>
+          ? routes.first as Map<String, dynamic>
+          : null;
+
+      if (chosenRoute == null) {
+        return null;
       }
 
-      final geometry = route['geometry'];
+      final geometry = chosenRoute['geometry'];
       final rawCoords = geometry is Map<String, dynamic>
           ? geometry['coordinates']
           : null;
@@ -120,23 +250,23 @@ class OsrmRouteService {
       }
 
       if (points.length < 2) {
-        return _buildFallbackRoute(origin, destination, mode);
+        return null;
       }
 
       final distanceMeters =
-          (route['distance'] as num?)?.toDouble() ??
+          (chosenRoute['distance'] as num?)?.toDouble() ??
           calculateDistanceMeters(
             lat1: origin.latitude,
             lng1: origin.longitude,
             lat2: destination.latitude,
             lng2: destination.longitude,
           );
-      final durationSeconds =
-          (route['duration'] as num?)?.toDouble() ??
+      final rawDurationSeconds =
+          (chosenRoute['duration'] as num?)?.toDouble() ??
           _estimateDurationSeconds(distanceMeters, mode);
 
       final steps = <RouteStep>[];
-      final legs = route['legs'];
+      final legs = chosenRoute['legs'];
       if (legs is List && legs.isNotEmpty) {
         final firstLeg = legs.first;
         final rawSteps = firstLeg is Map<String, dynamic>
@@ -180,6 +310,13 @@ class OsrmRouteService {
         }
       }
 
+      final durationSeconds = _calibrateDurationSeconds(
+        mode: mode,
+        distanceMeters: distanceMeters,
+        rawDurationSeconds: rawDurationSeconds,
+        stepCount: steps.length,
+      );
+
       return CafeRouteResult(
         points: points,
         distanceMeters: distanceMeters,
@@ -188,12 +325,38 @@ class OsrmRouteService {
         mode: mode,
       );
     } catch (_) {
-      return _buildFallbackRoute(origin, destination, mode);
-    } finally {
-      if (ownsClient) {
-        client.close();
-      }
+      return null;
     }
+  }
+
+  double _calibrateDurationSeconds({
+    required TravelMode mode,
+    required double distanceMeters,
+    required double rawDurationSeconds,
+    required int stepCount,
+  }) {
+    if (distanceMeters <= 0) return rawDurationSeconds.clamp(0.0, 86400.0);
+
+    if (mode == TravelMode.walking) {
+      final impliedSpeedMps = rawDurationSeconds > 0
+          ? distanceMeters / rawDurationSeconds
+          : double.infinity;
+      if (rawDurationSeconds <= 0 ||
+          impliedSpeedMps > _maxReasonableWalkSpeedMps) {
+        return (distanceMeters / _walkingSpeedMps).clamp(30.0, 86400.0);
+      }
+      return rawDurationSeconds.clamp(30.0, 86400.0);
+    }
+
+    // Driving: OSRM assumes free-flow speed limits without urban congestion or
+    // traffic signals. Scale it and enforce a realistic urban arterial floor.
+    if (distanceMeters <= 50) return rawDurationSeconds.clamp(15.0, 86400.0);
+    final turnCount = (stepCount - 2).clamp(0, 60);
+    final urbanMinSeconds =
+        (distanceMeters / _drivingUrbanCeilingMps) +
+        (turnCount * _secondsPerTurn);
+    final scaledOsrm = rawDurationSeconds * _drivingOsrmScaleFactor;
+    return math.max(scaledOsrm, urbanMinSeconds).clamp(30.0, 86400.0);
   }
 
   CafeRouteResult _buildFallbackRoute(
@@ -234,7 +397,9 @@ class OsrmRouteService {
   }
 
   double _estimateDurationSeconds(double distanceMeters, TravelMode mode) {
-    final metersPerSecond = mode == TravelMode.walking ? 1.35 : 8.33;
+    final metersPerSecond = mode == TravelMode.walking
+        ? _walkingSpeedMps
+        : _drivingFallbackSpeedMps;
     return (distanceMeters / metersPerSecond).clamp(30.0, 86400.0);
   }
 }
