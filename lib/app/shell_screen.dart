@@ -13,14 +13,24 @@ class LokaShellScreen extends StatelessWidget {
       selectedIcon: Icons.explore_rounded,
     ),
     (
+      label: 'Speedtest',
+      icon: Icons.speed_outlined,
+      selectedIcon: Icons.speed_rounded,
+    ),
+    (
       label: 'Koleksi',
       icon: Icons.bookmarks_outlined,
       selectedIcon: Icons.bookmarks_rounded,
     ),
     (
       label: 'Kontribusi',
-      icon: Icons.add_circle_outline_rounded,
-      selectedIcon: Icons.add_circle_rounded,
+      icon: Icons.rate_review_outlined,
+      selectedIcon: Icons.rate_review_rounded,
+    ),
+    (
+      label: 'Profil',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
     ),
   ];
 

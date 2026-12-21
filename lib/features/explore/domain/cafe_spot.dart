@@ -151,7 +151,6 @@ class CafeSpot {
     required this.hasOutdoorArea,
     required this.hasParkingMotor,
     required this.hasParkingCar,
-    required this.peakHours,
     required this.coverPhotoUrl,
     required this.verifiedCount,
     this.wifiStabilityNote,
@@ -203,8 +202,7 @@ class CafeSpot {
   final bool hasParkingCar;
   final int? seatingCapacity;
 
-  // Visuals & Peak Hours (24 hourly density values 0..100)
-  final List<int> peakHours;
+  // Visuals & Trust Signals
   final String coverPhotoUrl;
   final int verifiedCount;
   final DateTime? lastVerifiedAt;
@@ -229,30 +227,6 @@ class CafeSpot {
     if (hasIndoorAc) bonus += 5.0;
     if (hasMeetingRoom) bonus += 4.0;
     return (wifiScore + outletScore + noiseScore + bonus).round().clamp(0, 100);
-  }
-
-  /// Identifies the calmest 3-hour open window from [peakHours] for deep work.
-  String get bestFocusWindowLabel {
-    if (peakHours.length < 24) return '08:00–11:00';
-    var bestStart = 8;
-    var bestAvg = 999.0;
-    for (var hour = 7; hour <= 20; hour++) {
-      final window = [
-        peakHours[hour],
-        peakHours[(hour + 1) % 24],
-        peakHours[(hour + 2) % 24],
-      ];
-      // Skip hours when cafe is closed (density == 0)
-      if (window.any((v) => v <= 0)) continue;
-      final avg = (window[0] + window[1] + window[2]) / 3.0;
-      if (avg < bestAvg) {
-        bestAvg = avg;
-        bestStart = hour;
-      }
-    }
-    final startStr = bestStart.toString().padLeft(2, '0');
-    final endStr = ((bestStart + 3) % 24).toString().padLeft(2, '0');
-    return '$startStr:00–$endStr:00';
   }
 
   CafeSpot copyWith({double? distanceMeters}) {
@@ -288,7 +262,6 @@ class CafeSpot {
       hasParkingMotor: hasParkingMotor,
       hasParkingCar: hasParkingCar,
       seatingCapacity: seatingCapacity,
-      peakHours: peakHours,
       coverPhotoUrl: coverPhotoUrl,
       verifiedCount: verifiedCount,
       lastVerifiedAt: lastVerifiedAt,
@@ -298,9 +271,6 @@ class CafeSpot {
   }
 
   factory CafeSpot.fromJson(Map<String, dynamic> json) {
-    final rawPeak = (json['peak_hours'] as List?) ?? const [];
-    final peakList = rawPeak.map((e) => (e as num).round()).toList();
-
     final rawPhotos = (json['photos'] as List?) ?? const [];
     final photosList = rawPhotos
         .whereType<Map<String, dynamic>>()
@@ -347,9 +317,6 @@ class CafeSpot {
       hasParkingMotor: json['has_parking_motor'] != false,
       hasParkingCar: json['has_parking_car'] == true,
       seatingCapacity: (json['seating_capacity'] as num?)?.toInt(),
-      peakHours: peakList.length == 24
-          ? peakList
-          : List<int>.filled(24, 30),
       coverPhotoUrl: (json['cover_photo_url'] ?? '').toString(),
       verifiedCount: (json['verified_count'] as num?)?.toInt() ?? 0,
       lastVerifiedAt: DateTime.tryParse(

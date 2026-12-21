@@ -15,12 +15,12 @@ final selectedCafeIdProvider = StateProvider<String?>((ref) => null);
 
 final exploreCafesProvider = FutureProvider<List<CafeSpot>>((ref) async {
   final repository = ref.watch(cafeRepositoryProvider);
-  final location = ref.watch(locationProvider);
+  final anchor = ref.watch(cafeQueryAnchorProvider);
   final filter = ref.watch(wfcFilterProvider);
 
   return repository.fetchNearbyCafes(
-    userLatitude: location.latitude,
-    userLongitude: location.longitude,
+    userLatitude: anchor.latitude,
+    userLongitude: anchor.longitude,
     filter: filter,
   );
 });
@@ -30,11 +30,11 @@ final cafeByIdProvider = FutureProvider.family<CafeSpot?, String>((
   cafeId,
 ) async {
   final repository = ref.watch(cafeRepositoryProvider);
-  final location = ref.watch(locationProvider);
+  final anchor = ref.watch(cafeQueryAnchorProvider);
 
   return repository.fetchCafeById(
     cafeId,
-    userLatitude: location.latitude,
-    userLongitude: location.longitude,
+    userLatitude: anchor.latitude,
+    userLongitude: anchor.longitude,
   );
 });

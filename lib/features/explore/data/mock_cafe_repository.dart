@@ -26,7 +26,8 @@ class MockCafeRepository implements CafeRepository {
       avgWifiUpMbps: 64.0,
       wifiStabilityNote: 'Biznet Dedicated — stabil untuk Zoom HD & push repo',
       outletAvailability: OutletAvailability.abundant,
-      outletNotes: 'Setiap kursi meja panjang punya 2 colokan universal + USB-C',
+      outletNotes:
+          'Setiap kursi meja panjang punya 2 colokan universal + USB-C',
       noiseLevel: NoiseLevel.quiet,
       noiseNotes:
           'Zona tenang lantai 2 bebas musik kencang, cocok buat meeting online',
@@ -45,10 +46,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 78,
-      peakHours: const [
-        25, 10, 0, 0, 0, 0, 0, 15, 35, 55, 70, 65,
-        55, 70, 82, 88, 78, 60, 55, 72, 85, 80, 62, 42,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 42,
@@ -117,12 +114,14 @@ class MockCafeRepository implements CafeRepository {
       avgWifiUpMbps: 52.0,
       wifiStabilityNote: 'Dual ISP failover — minim drop saat jam makan siang',
       outletAvailability: OutletAvailability.abundant,
-      outletNotes: 'Colokan di bawah setiap meja indoor dan sepanjang bar jendela',
+      outletNotes:
+          'Colokan di bawah setiap meja indoor dan sepanjang bar jendela',
       noiseLevel: NoiseLevel.quiet,
       noiseNotes:
           'Playlist lo-fi pelan (<50 dB), mayoritas pengunjung bekerja pakai laptop',
       minMenuPriceIdr: 24000,
-      recommendedMenu: 'Manual Brew V60 (Rp26.000) / Teh Melati Dingin (Rp24.000)',
+      recommendedMenu:
+          'Manual Brew V60 (Rp26.000) / Teh Melati Dingin (Rp24.000)',
       openTime: '08:00',
       closeTime: '23:30',
       is24Hours: false,
@@ -136,10 +135,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 64,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 0, 20, 45, 68, 75,
-        70, 80, 85, 78, 62, 55, 60, 70, 65, 50, 35, 15,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 37,
@@ -208,10 +203,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 90,
-      peakHours: const [
-        45, 35, 28, 20, 15, 15, 20, 30, 40, 55, 65, 60,
-        55, 65, 75, 78, 72, 68, 76, 88, 90, 82, 65, 52,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1521017432531-fbd92d768814?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 58,
@@ -250,7 +241,8 @@ class MockCafeRepository implements CafeRepository {
       id: '11111111-1111-4111-8111-000000000004',
       name: 'Bilik Teduh Gajahmungkur',
       slug: 'bilik-teduh-gajahmungkur',
-      tagline: 'Tenang di perbukitan Semarang dengan pencahayaan alami maksimal',
+      tagline:
+          'Tenang di perbukitan Semarang dengan pencahayaan alami maksimal',
       address: 'Jl. Papandayan No. 27, Gajahmungkur, Semarang',
       district: 'Gajahmungkur',
       city: 'Semarang',
@@ -261,7 +253,8 @@ class MockCafeRepository implements CafeRepository {
       avgWifiUpMbps: 38.0,
       wifiStabilityNote: 'Cukup kencang untuk video call & Figma kolaboratif',
       outletAvailability: OutletAvailability.moderate,
-      outletNotes: 'Tersedia di semua meja tepi dinding dan meja komunal tengah',
+      outletNotes:
+          'Tersedia di semua meja tepi dinding dan meja komunal tengah',
       noiseLevel: NoiseLevel.quiet,
       noiseNotes:
           'Salah satu kafe paling hening di Semarang, cocok buat menulis & riset',
@@ -272,17 +265,14 @@ class MockCafeRepository implements CafeRepository {
       is24Hours: false,
       isLateNight: false,
       hasMusholla: true,
-      mushollaNotes: 'Musholla minimalis bersih di area patio samping, wudhu terpisah',
+      mushollaNotes:
+          'Musholla minimalis bersih di area patio samping, wudhu terpisah',
       hasMeetingRoom: true,
       hasIndoorAc: true,
       hasOutdoorArea: true,
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 48,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 15, 35, 55, 65, 58,
-        50, 62, 72, 68, 55, 48, 45, 50, 42, 20, 0, 0,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 29,
@@ -305,7 +295,8 @@ class MockCafeRepository implements CafeRepository {
           wifiUpMbps: 39.0,
           outletAvailability: OutletAvailability.moderate,
           noiseLevel: NoiseLevel.quiet,
-          note: 'Suasananya beneran adem, nggak berisik buat fokus baca jurnal.',
+          note:
+              'Suasananya beneran adem, nggak berisik buat fokus baca jurnal.',
         ),
       ],
     ),
@@ -313,7 +304,8 @@ class MockCafeRepository implements CafeRepository {
       id: '11111111-1111-4111-8111-000000000005',
       name: 'Sudut Simpang Coffee Lab',
       slug: 'sudut-simpang-semarang',
-      tagline: 'Akses cepat dekat Simpang Lima, Wi-Fi kencang untuk sprint singkat',
+      tagline:
+          'Akses cepat dekat Simpang Lima, Wi-Fi kencang untuk sprint singkat',
       address: 'Jl. Ahmad Yani No. 162, Karangkidul, Semarang Tengah',
       district: 'Simpang Lima',
       city: 'Semarang',
@@ -344,10 +336,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 55,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 0, 25, 48, 68, 82,
-        88, 80, 75, 78, 84, 90, 85, 78, 68, 52, 30, 0,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1453614512568-c4024d13c247?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 49,
@@ -412,10 +400,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 72,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 38, 52,
-        65, 68, 75, 85, 92, 90, 82, 75, 62, 40, 0, 0,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 24,
@@ -438,7 +422,8 @@ class MockCafeRepository implements CafeRepository {
           wifiUpMbps: 27.0,
           outletAvailability: OutletAvailability.moderate,
           noiseLevel: NoiseLevel.lively,
-          note: 'Datang jam 9–12 siang hari kerja enak banget, sore mulai ramai.',
+          note:
+              'Datang jam 9–12 siang hari kerja enak banget, sore mulai ramai.',
         ),
       ],
     ),
@@ -446,7 +431,8 @@ class MockCafeRepository implements CafeRepository {
       id: '11111111-1111-4111-8111-000000000007',
       name: 'Niskala Study House',
       slug: 'niskala-sampangan',
-      tagline: 'Ramah kantong mahasiswa dengan meja ergonomis dan banyak stopkontak',
+      tagline:
+          'Ramah kantong mahasiswa dengan meja ergonomis dan banyak stopkontak',
       address: 'Jl. Menoreh Raya No. 63, Sampangan, Gajahmungkur, Semarang',
       district: 'Sampangan',
       city: 'Semarang',
@@ -457,7 +443,8 @@ class MockCafeRepository implements CafeRepository {
       avgWifiUpMbps: 31.0,
       wifiStabilityNote: 'Stabil untuk kelas online dan upload tugas besar',
       outletAvailability: OutletAvailability.abundant,
-      outletNotes: 'Colokan terpasang di tiap tiang dan di bawah hampir semua meja',
+      outletNotes:
+          'Colokan terpasang di tiap tiang dan di bawah hampir semua meja',
       noiseLevel: NoiseLevel.quiet,
       noiseNotes: 'Terdapat aturan volume pelan di ruangan ber-AC lantai 2',
       minMenuPriceIdr: 16000,
@@ -467,17 +454,14 @@ class MockCafeRepository implements CafeRepository {
       is24Hours: false,
       isLateNight: true,
       hasMusholla: true,
-      mushollaNotes: 'Musholla bersih di lantai 1 sebelah kasir, mukena selalu wangi',
+      mushollaNotes:
+          'Musholla bersih di lantai 1 sebelah kasir, mukena selalu wangi',
       hasMeetingRoom: false,
       hasIndoorAc: true,
       hasOutdoorArea: true,
       hasParkingMotor: true,
       hasParkingCar: false,
       seatingCapacity: 60,
-      peakHours: const [
-        10, 0, 0, 0, 0, 0, 0, 0, 18, 35, 52, 58,
-        50, 65, 78, 85, 82, 70, 74, 86, 88, 75, 55, 30,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 33,
@@ -500,7 +484,8 @@ class MockCafeRepository implements CafeRepository {
           wifiUpMbps: 32.5,
           outletAvailability: OutletAvailability.abundant,
           noiseLevel: NoiseLevel.quiet,
-          note: 'Harga mahasiswa banget, colokan melimpah, ada musholla bersih.',
+          note:
+              'Harga mahasiswa banget, colokan melimpah, ada musholla bersih.',
         ),
       ],
     ),
@@ -539,10 +524,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 52,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 15, 40, 65, 80, 82,
-        70, 78, 86, 84, 74, 58, 48, 42, 35, 20, 10, 0,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 51,
@@ -581,7 +562,8 @@ class MockCafeRepository implements CafeRepository {
       id: '11111111-1111-4111-8111-000000000009',
       name: 'Selasar Candisari Espresso',
       slug: 'selasar-candisari',
-      tagline: 'Pemandangan kota dari ketinggian dengan angin sejuk dan kopi spesialti',
+      tagline:
+          'Pemandangan kota dari ketinggian dengan angin sejuk dan kopi spesialti',
       address: 'Jl. Sultan Agung No. 104, Wonotingal, Candisari, Semarang',
       district: 'Candisari',
       city: 'Semarang',
@@ -611,10 +593,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 65,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 0, 15, 30, 45, 50,
-        48, 55, 62, 74, 88, 94, 85, 78, 60, 35, 0, 0,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 19,
@@ -637,7 +615,8 @@ class MockCafeRepository implements CafeRepository {
           wifiUpMbps: 21.0,
           outletAvailability: OutletAvailability.scarce,
           noiseLevel: NoiseLevel.moderate,
-          note: 'Bawa baterai penuh karena colokan indoor lumayan rebutan siang hari.',
+          note:
+              'Bawa baterai penuh karena colokan indoor lumayan rebutan siang hari.',
         ),
       ],
     ),
@@ -677,10 +656,6 @@ class MockCafeRepository implements CafeRepository {
       hasParkingMotor: true,
       hasParkingCar: true,
       seatingCapacity: 70,
-      peakHours: const [
-        0, 0, 0, 0, 0, 0, 0, 0, 12, 25, 40, 48,
-        45, 55, 62, 65, 60, 52, 58, 68, 64, 48, 30, 15,
-      ],
       coverPhotoUrl:
           'https://images.unsplash.com/photo-1559925393-8be0ec4767c8?auto=format&fit=crop&w=1200&q=80',
       verifiedCount: 27,

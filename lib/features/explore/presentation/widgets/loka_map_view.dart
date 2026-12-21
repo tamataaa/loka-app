@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
+import 'package:loka/core/widgets/live_user_location_layer.dart';
 import 'package:loka/core/widgets/wfc_metric_pill.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
 import 'package:loka/features/explore/presentation/providers/location_provider.dart';
@@ -17,6 +18,8 @@ class LokaMapView extends StatelessWidget {
     required this.onSelectCafe,
     required this.onTapMapBackground,
     required this.onRequestGps,
+    this.isFollowingUser = false,
+    this.onUserPan,
     this.enableNetworkTiles = true,
   });
 
@@ -27,6 +30,8 @@ class LokaMapView extends StatelessWidget {
   final ValueChanged<CafeSpot> onSelectCafe;
   final VoidCallback onTapMapBackground;
   final VoidCallback onRequestGps;
+  final bool isFollowingUser;
+  final VoidCallback? onUserPan;
   final bool enableNetworkTiles;
 
   @override
@@ -53,6 +58,9 @@ class LokaMapView extends StatelessWidget {
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
+            onPositionChanged: (_, hasGesture) {
+              if (hasGesture) onUserPan?.call();
+            },
             onTap: (_, _) => onTapMapBackground(),
           ),
           children: [
@@ -69,15 +77,9 @@ class LokaMapView extends StatelessWidget {
               )
             else
               Container(color: theme.colorScheme.surfaceContainerLow),
+            UserLocationAccuracyLayer(location: location),
             MarkerLayer(
               markers: [
-                // User GPS / Semarang center puck
-                Marker(
-                  point: LatLng(location.latitude, location.longitude),
-                  width: 34,
-                  height: 34,
-                  child: _UserLocationPuck(isLiveGps: location.isLiveGps),
-                ),
                 // Cafe markers (render selected pin last so it stays on top)
                 ..._orderedCafes.map(
                   (cafe) => Marker(
@@ -93,6 +95,10 @@ class LokaMapView extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            LiveUserLocationMarkerLayer(
+              location: location,
+              animatePulse: enableNetworkTiles && location.isLiveGps,
             ),
           ],
         ),
@@ -115,11 +121,11 @@ class LokaMapView extends StatelessWidget {
                         ),
                       )
                     : Icon(
-                        location.isLiveGps
+                        location.isLiveGps && isFollowingUser
                             ? Icons.my_location_rounded
                             : Icons.location_searching_rounded,
                         size: 20,
-                        color: location.isLiveGps
+                        color: location.isLiveGps && isFollowingUser
                             ? theme.colorScheme.primary
                             : theme.colorScheme.onSurface,
                       ),
@@ -176,38 +182,6 @@ class LokaMapView extends StatelessWidget {
     final others = cafes.where((c) => c.id != selectedCafeId).toList();
     final selected = cafes.where((c) => c.id == selectedCafeId);
     return [...others, ...selected];
-  }
-}
-
-class _UserLocationPuck extends StatelessWidget {
-  const _UserLocationPuck({required this.isLiveGps});
-
-  final bool isLiveGps;
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    return Center(
-      child: Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: primary.withValues(alpha: 0.18),
-        ),
-        child: Center(
-          child: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isLiveGps ? primary : const Color(0xFF2563EB),
-              border: Border.all(color: Colors.white, width: 2.5),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

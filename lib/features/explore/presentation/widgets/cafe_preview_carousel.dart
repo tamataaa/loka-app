@@ -99,17 +99,25 @@ class CafeSummaryCard extends StatelessWidget {
                     child: SizedBox(
                       width: 68,
                       height: 68,
-                      child: Image.network(
-                        cafe.coverPhotoUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          color: theme.colorScheme.surfaceContainer,
-                          child: Icon(
-                            Icons.local_cafe_rounded,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                      child: cafe.coverPhotoUrl.trim().isNotEmpty
+                          ? Image.network(
+                              cafe.coverPhotoUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                color: theme.colorScheme.surfaceContainer,
+                                child: Icon(
+                                  Icons.local_cafe_rounded,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : Container(
+                              color: theme.colorScheme.surfaceContainer,
+                              child: Icon(
+                                Icons.local_cafe_rounded,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(width: LokaSpacing.sm),

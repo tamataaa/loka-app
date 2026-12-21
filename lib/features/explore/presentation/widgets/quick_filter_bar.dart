@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,6 +24,7 @@ class QuickFilterBar extends ConsumerStatefulWidget {
 
 class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
   late final TextEditingController _searchController;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -33,8 +36,23 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        ref.read(wfcFilterProvider.notifier).setSearchQuery(value);
+      }
+    });
+  }
+
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    ref.read(wfcFilterProvider.notifier).setSearchQuery(value);
   }
 
   @override
@@ -43,6 +61,19 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
     final filter = ref.watch(wfcFilterProvider);
     final filterNotifier = ref.read(wfcFilterProvider.notifier);
     final viewMode = ref.watch(exploreViewModeProvider);
+
+    ref.listen<String>(
+      wfcFilterProvider.select((f) => f.searchQuery),
+      (prev, next) {
+        if (next != _searchController.text) {
+          _searchDebounce?.cancel();
+          _searchController.value = TextEditingValue(
+            text: next,
+            selection: TextSelection.collapsed(offset: next.length),
+          );
+        }
+      },
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -60,35 +91,45 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(LokaRadii.lg),
                   ),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: filterNotifier.setSearchQuery,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'Cari spot WFC di Semarang...',
-                      hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      suffixIcon: filter.searchQuery.isNotEmpty
-                          ? IconButton(
-                              tooltip: 'Hapus pencarian',
-                              onPressed: () {
-                                _searchController.clear();
-                                filterNotifier.setSearchQuery('');
-                              },
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                            )
-                          : null,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: LokaSpacing.sm,
-                        vertical: 14,
-                      ),
-                    ),
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _searchController,
+                    builder: (context, value, _) {
+                      return TextField(
+                        controller: _searchController,
+                        onChanged: _onSearchChanged,
+                        onSubmitted: _onSearchSubmitted,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Cari spot WFC di Semarang...',
+                          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          suffixIcon: value.text.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Hapus pencarian',
+                                  onPressed: () {
+                                    _searchDebounce?.cancel();
+                                    _searchController.clear();
+                                    filterNotifier.setSearchQuery('');
+                                  },
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                  ),
+                                )
+                              : null,
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: LokaSpacing.sm,
+                            vertical: 14,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

@@ -74,8 +74,7 @@ CREATE TABLE IF NOT EXISTS public.cafes (
   has_parking_car BOOLEAN NOT NULL DEFAULT false,
   seating_capacity INTEGER CHECK (seating_capacity IS NULL OR seating_capacity > 0),
 
-  -- 24-element integer array [0..100] representing crowd density for hours 00..23
-  peak_hours JSONB NOT NULL DEFAULT '[0,0,0,0,0,0,5,15,35,55,70,75,65,75,85,80,70,60,55,65,55,40,20,10]'::jsonb,
+  -- Visuals & Cover Photo
   cover_photo_url TEXT,
 
   -- Crowdsourced Trust Signals

@@ -29,11 +29,20 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final MapController _mapController = MapController();
   late final PageController _pageController;
+  bool _followUserGps = true;
+  bool _hasCenteredOnFirstGps = false;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(viewportFraction: 0.90);
+    if (widget.enableNetworkTiles) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(locationProvider.notifier).ensureLiveLocation(silent: true);
+        }
+      });
+    }
   }
 
   @override
@@ -44,6 +53,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   void _focusCafeOnMap(CafeSpot cafe, List<CafeSpot> cafes) {
+    if (_followUserGps) {
+      setState(() => _followUserGps = false);
+    }
     ref.read(selectedCafeIdProvider.notifier).state = cafe.id;
     try {
       _mapController.move(LatLng(cafe.latitude, cafe.longitude), 14.2);
@@ -83,11 +95,51 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ),
         );
       }
-      if (prev?.latitude != next.latitude ||
-          prev?.longitude != next.longitude) {
+      if (next.isLiveGps &&
+          (prev?.latitude != next.latitude ||
+              prev?.longitude != next.longitude ||
+              prev?.isLiveGps != next.isLiveGps)) {
+        if (!_hasCenteredOnFirstGps) {
+          _hasCenteredOnFirstGps = true;
+          if (!_followUserGps) {
+            setState(() => _followUserGps = true);
+          }
+          try {
+            _mapController.move(LatLng(next.latitude, next.longitude), 15.0);
+          } catch (_) {}
+        } else if (_followUserGps) {
+          try {
+            final currentZoom = _mapController.camera.zoom;
+            _mapController.move(
+              LatLng(next.latitude, next.longitude),
+              currentZoom,
+            );
+          } catch (_) {}
+        }
+      } else if (!next.isLiveGps &&
+          (prev?.latitude != next.latitude ||
+              prev?.longitude != next.longitude)) {
         try {
           _mapController.move(LatLng(next.latitude, next.longitude), 13.4);
         } catch (_) {}
+      }
+    });
+
+    ref.listen<AsyncValue<List<CafeSpot>>>(exploreCafesProvider, (prev, next) {
+      final cafes = next.valueOrNull;
+      if (cafes == null) return;
+      if (cafes.isEmpty) {
+        ref.read(selectedCafeIdProvider.notifier).state = null;
+        return;
+      }
+      final currentSelected = ref.read(selectedCafeIdProvider);
+      if (currentSelected == null || !cafes.any((c) => c.id == currentSelected)) {
+        ref.read(selectedCafeIdProvider.notifier).state = cafes.first.id;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pageController.hasClients) {
+            _pageController.jumpToPage(0);
+          }
+        });
       }
     });
 
@@ -157,10 +209,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 selectedCafeId ??
                 (cafesList.isNotEmpty ? cafesList.first.id : null),
             enableNetworkTiles: widget.enableNetworkTiles,
+            isFollowingUser: _followUserGps,
+            onUserPan: () {
+              if (_followUserGps && mounted) {
+                setState(() => _followUserGps = false);
+              }
+            },
             onSelectCafe: (cafe) => _focusCafeOnMap(cafe, cafesList),
             onTapMapBackground: () => FocusScope.of(context).unfocus(),
-            onRequestGps: () =>
-                ref.read(locationProvider.notifier).requestLiveLocation(),
+            onRequestGps: () {
+              setState(() => _followUserGps = true);
+              if (location.isLiveGps) {
+                try {
+                  _mapController.move(
+                    LatLng(location.latitude, location.longitude),
+                    15.5,
+                  );
+                } catch (_) {}
+              }
+              ref.read(locationProvider.notifier).requestLiveLocation();
+            },
           ),
         ),
         // Floating top bar (Search + Quick Filter Chips + Semarang status pill)
@@ -274,11 +342,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                             ),
                           ),
                           const SizedBox(width: LokaSpacing.sm),
-                          FilledButton(
-                            onPressed: () => ref
-                                .read(wfcFilterProvider.notifier)
-                                .resetFilters(keepSearch: false),
-                            child: const Text('Reset'),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FilledButton(
+                                onPressed: () => ref
+                                    .read(wfcFilterProvider.notifier)
+                                    .resetFilters(keepSearch: false),
+                                child: const Text('Reset'),
+                              ),
+                              if (location.isLiveGps) ...[
+                                const SizedBox(height: 4),
+                                OutlinedButton(
+                                  onPressed: () => ref
+                                      .read(locationProvider.notifier)
+                                      .resetToSemarangCenter(),
+                                  child: const Text('Ke Semarang'),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
@@ -293,6 +375,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 selectedCafeId: selectedCafeId ?? cafes.first.id,
                 onPageChanged: (index) {
                   if (index < 0 || index >= cafes.length) return;
+                  if (_followUserGps) {
+                    setState(() => _followUserGps = false);
+                  }
                   final focused = cafes[index];
                   ref.read(selectedCafeIdProvider.notifier).state = focused.id;
                   try {

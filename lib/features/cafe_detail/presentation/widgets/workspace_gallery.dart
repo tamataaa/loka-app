@@ -20,16 +20,67 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final allPhotos = widget.cafe.photos.isNotEmpty
-        ? widget.cafe.photos
-        : [
-            CafePhoto(
-              id: 'cover',
-              url: widget.cafe.coverPhotoUrl,
-              category: PhotoCategory.workspace,
-              caption: widget.cafe.tagline,
+    final validPhotos = widget.cafe.photos
+        .where((p) => p.url.trim().isNotEmpty)
+        .toList();
+    final allPhotos = validPhotos.isNotEmpty
+        ? validPhotos
+        : (widget.cafe.coverPhotoUrl.trim().isNotEmpty
+              ? [
+                  CafePhoto(
+                    id: 'cover',
+                    url: widget.cafe.coverPhotoUrl,
+                    category: PhotoCategory.workspace,
+                    caption: widget.cafe.tagline,
+                  ),
+                ]
+              : const <CafePhoto>[]);
+
+    if (allPhotos.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(LokaSpacing.md),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(LokaRadii.lg),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(LokaRadii.sm),
+              ),
+              child: Icon(
+                Icons.photo_camera_outlined,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ];
+            const SizedBox(width: LokaSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Belum ada foto lokasi',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Foto suasana, meja kerja, & colokan akan tersedia lewat kontribusi komunitas.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     final categories = allPhotos.map((p) => p.category).toSet().toList();
     final visiblePhotos = _selectedCategory == null
@@ -149,9 +200,10 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
 }
 
 class CommunitySignalsList extends StatelessWidget {
-  const CommunitySignalsList({super.key, required this.cafe});
+  const CommunitySignalsList({super.key, required this.cafe, this.onContribute});
 
   final CafeSpot cafe;
+  final VoidCallback? onContribute;
 
   @override
   Widget build(BuildContext context) {
@@ -179,12 +231,18 @@ class CommunitySignalsList extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onContribute != null)
+                  TextButton.icon(
+                    onPressed: onContribute,
+                    icon: const Icon(Icons.speed_rounded, size: 16),
+                    label: const Text('Speedtest'),
+                  ),
               ],
             ),
             const SizedBox(height: LokaSpacing.md),
             if (cafe.recentReports.isEmpty)
               Text(
-                'Belum ada laporan terbaru. Kontribusi real-time hadir di Tahap 2.',
+                'Belum ada laporan terbaru. Jalankan Speedtest untuk jadi kontributor pertama!',
                 style: theme.textTheme.bodySmall,
               )
             else
