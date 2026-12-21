@@ -61,20 +61,9 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
             ),
             const SizedBox(width: LokaSpacing.sm),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Belum ada foto lokasi',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Foto suasana, meja kerja, & colokan akan tersedia lewat kontribusi komunitas.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+              child: Text(
+                'Belum ada foto lokasi',
+                style: theme.textTheme.titleSmall,
               ),
             ),
           ],
@@ -242,7 +231,7 @@ class CommunitySignalsList extends StatelessWidget {
             const SizedBox(height: LokaSpacing.md),
             if (cafe.recentReports.isEmpty)
               Text(
-                'Belum ada laporan terbaru. Jalankan Speedtest untuk jadi kontributor pertama!',
+                'Belum ada laporan terbaru.',
                 style: theme.textTheme.bodySmall,
               )
             else

@@ -266,7 +266,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                     const SizedBox(width: LokaSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Masuk di menu Profil untuk menyimpan rating kunjunganmu.',
+                        'Masuk untuk menyimpan penilaian.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSecondaryContainer,
                         ),
@@ -275,7 +275,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                     TextButton(
                       onPressed: () =>
                           GoRouter.maybeOf(context)?.go('/profile'),
-                      child: const Text('Buka Profil'),
+                      child: const Text('Masuk'),
                     ),
                   ],
                 ),
@@ -303,8 +303,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                selectedCafe?.district ??
-                    'Tap untuk mencari kafe di Kota Semarang',
+                selectedCafe?.district ?? 'Pilih kafe',
                 style: theme.textTheme.bodySmall,
               ),
               trailing: const Icon(Icons.search_rounded),
@@ -328,11 +327,6 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                         ? 'Perbarui Penilaian Kunjungan'
                         : 'Beri Penilaian Kunjungan',
                     style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Nilai pengalaman kerjamu di kafe ini untuk membantu sesama warga WFC Semarang.',
-                    style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: LokaSpacing.sm),
                   Row(
@@ -361,8 +355,8 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                     child: Text(
                       _selectedRating > 0
                           ? '$_selectedRating/5 · ${_ratingLabels[_selectedRating]}'
-                          : 'Pilih 1 sampai 5 bintang',
-                      style: theme.textTheme.labelMedium?.copyWith(
+                          : 'Ketuk bintang',
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: _selectedRating > 0
                             ? theme.colorScheme.onSurface
                             : theme.colorScheme.onSurfaceVariant,
@@ -378,8 +372,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                     maxLines: 3,
                     decoration: const InputDecoration(
                       labelText: 'Ulasan kunjungan (opsional)',
-                      hintText:
-                          'Ceritakan pengalaman WFC, suasana, pelayanan, atau menu favoritmu...',
+                      hintText: 'Tulis ulasan singkat...',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -421,7 +414,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(LokaSpacing.md),
                 child: Text(
-                  'Masuk ke akunmu di menu Profil untuk melihat dan mengelola riwayat penilaian kafe.',
+                  'Masuk untuk melihat riwayat penilaian.',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -436,7 +429,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(LokaSpacing.md),
                 child: Text(
-                  'Belum ada kafe yang kamu nilai. Pilih kafe di atas dan berikan rating pertamamu!',
+                  'Belum ada penilaian.',
                   style: theme.textTheme.bodySmall,
                 ),
               ),

@@ -433,7 +433,7 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
                                 ),
                               ),
                               SizedBox(width: 10),
-                              Text('Menghitung rute di dalam Loka...'),
+                              Text('Menghitung rute...'),
                             ],
                           ),
                         )
@@ -477,7 +477,7 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
                         ),
                         if (_route!.isFallbackDirectLine)
                           Text(
-                            'Menampilkan garis rute langsung (server rute tidak tersedia).',
+                            'Estimasi garis lurus (offline)',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

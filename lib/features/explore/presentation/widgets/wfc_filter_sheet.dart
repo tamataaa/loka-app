@@ -68,18 +68,9 @@ class _WfcFilterSheetContentState
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Filter WFC Presisi',
-                          style: theme.textTheme.titleLarge,
-                        ),
-                        Text(
-                          'Saring kafe Semarang sesuai kebutuhan kerja saat ini',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
+                    child: Text(
+                      'Filter WFC Presisi',
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
                   TextButton(
@@ -236,9 +227,6 @@ class _WfcFilterSheetContentState
                       color: theme.colorScheme.primary,
                     ),
                     title: const Text('Tersedia Musholla'),
-                    subtitle: const Text(
-                      'Hanya tampilkan spot dengan musholla & tempat wudhu',
-                    ),
                     value: _draft.onlyWithMusholla,
                     onChanged: (v) {
                       setState(() {
@@ -250,9 +238,6 @@ class _WfcFilterSheetContentState
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.nightlight_round),
                     title: const Text('Buka Larut Malam / 24 Jam'),
-                    subtitle: const Text(
-                      'Cocok untuk nugas atau lembur selepas pukul 23:00',
-                    ),
                     value: _draft.onlyLateNight,
                     onChanged: (v) {
                       setState(() {
@@ -264,9 +249,6 @@ class _WfcFilterSheetContentState
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.meeting_room_outlined),
                     title: const Text('Ruang Meeting / Phone Booth'),
-                    subtitle: const Text(
-                      'Ruang tertutup untuk presentasi atau panggilan klien',
-                    ),
                     value: _draft.onlyWithMeetingRoom,
                     onChanged: (v) {
                       setState(() {

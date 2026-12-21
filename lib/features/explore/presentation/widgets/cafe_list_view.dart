@@ -34,13 +34,13 @@ class CafeListView extends StatelessWidget {
               ),
               const SizedBox(height: LokaSpacing.sm),
               Text(
-                'Belum ada spot yang cocok dengan semua filter',
+                'Tidak ada spot yang cocok',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: LokaSpacing.xs),
               Text(
-                'Coba longgarkan batas kecepatan Wi-Fi, harga menu, atau reset filter untuk melihat semua spot di Kota Semarang.',
+                'Ubah atau reset filter untuk melihat spot lainnya.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),

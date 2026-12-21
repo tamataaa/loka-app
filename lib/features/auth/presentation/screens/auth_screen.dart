@@ -81,9 +81,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           if (context.canPop()) context.pop(true);
         } else {
           final email = _emailController.text.trim();
-          _showMessage(
-            'Link konfirmasi dikirim ke email kamu. Buka dari HP ini agar langsung masuk, atau klik di laptop lalu tekan Masuk.',
-          );
+          _showMessage('Link konfirmasi dikirim ke $email.');
           setState(() {
             _pendingConfirmationEmail = email;
             _isSignUp = false;
@@ -212,13 +210,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
           ] else ...[
             Text(
-              _isSignUp ? 'Daftar Akun Kontributor' : 'Masuk ke Loka',
+              _isSignUp ? 'Daftar Akun' : 'Masuk ke Loka',
               style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Kirim hasil speedtest Wi-Fi dan laporan kondisi kafe secara real-time untuk bantu komunitas WFC Semarang.',
-              style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: LokaSpacing.md),
             SegmentedButton<bool>(
@@ -277,7 +270,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Cek inbox $_pendingConfirmationEmail dan klik link konfirmasi. Buka link dari HP/emulator ini agar langsung masuk otomatis, atau klik dari browser laptop lalu tekan tombol Masuk di bawah.',
+                        'Cek inbox $_pendingConfirmationEmail untuk verifikasi akun.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSecondaryContainer,
                         ),

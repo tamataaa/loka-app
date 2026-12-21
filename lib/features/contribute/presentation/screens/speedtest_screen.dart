@@ -147,9 +147,7 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
   }) async {
     final user = ref.read(currentUserProvider);
     if (user == null) {
-      _showSnack(
-        'Silakan masuk di menu Profil terlebih dahulu untuk mengirim laporan.',
-      );
+      _showSnack('Masuk terlebih dahulu untuk mengirim laporan.');
       GoRouter.maybeOf(context)?.go('/profile');
       return;
     }
@@ -171,7 +169,7 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
 
     if (!input.hasAnySignal) {
       _showSnack(
-        'Jalankan Speedtest atau isi minimal satu informasi kondisi kafe.',
+        'Isi minimal satu kondisi kafe.',
         isError: true,
       );
       return;
@@ -265,8 +263,7 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                selectedCafe?.district ??
-                    'Tap untuk mencari kafe di Kota Semarang',
+                selectedCafe?.district ?? 'Pilih kafe',
                 style: theme.textTheme.bodySmall,
               ),
               trailing: const Icon(Icons.search_rounded),
@@ -315,11 +312,6 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
                           ),
                         ),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Ukur ping, kecepatan unduh, & unggah Wi-Fi tempat kamu berada secara langsung, lalu otomatis mengisi form laporan.',
-                    style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: LokaSpacing.md),
                   Row(
@@ -518,9 +510,8 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
                     controller: _noteController,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'Catatan lapangan (opsional)',
-                      hintText:
-                          'Misal: Wi-Fi stabil buat Zoom, colokan banyak di lantai 2.',
+                      labelText: 'Catatan (opsional)',
+                      hintText: 'Tambahkan catatan singkat...',
                       border: OutlineInputBorder(),
                     ),
                   ),

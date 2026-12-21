@@ -291,7 +291,7 @@ class _CafeRatingsCard extends ConsumerWidget {
                       Text(
                         averageRating != null
                             ? '${averageRating.toStringAsFixed(1)}/5 · ${reviews.length} penilaian'
-                            : 'Belum ada penilaian kunjungan',
+                            : 'Belum ada penilaian',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -348,14 +348,7 @@ class _CafeRatingsCard extends ConsumerWidget {
                   ),
                 ),
               ),
-            ] else
-              Padding(
-                padding: const EdgeInsets.only(top: LokaSpacing.xs),
-                child: Text(
-                  'Sudah pernah WFC di sini? Bagikan rating bintang dan ulasanmu di menu Kontribusi.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
+            ],
           ],
         ),
       ),

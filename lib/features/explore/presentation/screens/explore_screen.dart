@@ -335,7 +335,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Coba reset filter untuk lihat spot WFC Semarang lainnya.',
+                                  'Ubah atau reset filter.',
                                   style: theme.textTheme.bodySmall,
                                 ),
                               ],
