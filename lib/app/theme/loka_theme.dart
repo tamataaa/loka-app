@@ -13,12 +13,14 @@ class LokaTheme {
       onPrimary: LokaColors.onPrimaryLight,
       primaryContainer: LokaColors.primaryContainerLight,
       onPrimaryContainer: LokaColors.onPrimaryContainerLight,
-      secondary: Color(0xFF334E68),
+      secondary: Color(0xFF4C7C73),
       onSecondary: Colors.white,
-      secondaryContainer: Color(0xFFE2EBF3),
-      onSecondaryContainer: Color(0xFF102A43),
-      tertiary: Color(0xFF1D6F8A),
+      secondaryContainer: Color(0xFFE4F0EB),
+      onSecondaryContainer: LokaColors.inkPrimaryLight,
+      tertiary: LokaColors.accentWarmLight,
       onTertiary: Colors.white,
+      tertiaryContainer: LokaColors.accentWarmContainerLight,
+      onTertiaryContainer: LokaColors.onAccentWarmContainerLight,
       error: LokaColors.poorLight,
       onError: Colors.white,
       surface: LokaColors.surfaceLight,
@@ -26,11 +28,11 @@ class LokaTheme {
       surfaceContainerLowest: LokaColors.surfaceLight,
       surfaceContainerLow: LokaColors.backgroundLight,
       surfaceContainer: LokaColors.surfaceVariantLight,
-      surfaceContainerHigh: Color(0xFFE6ECF2),
-      surfaceContainerHighest: Color(0xFFDDE5EE),
+      surfaceContainerHigh: Color(0xFFE3ECE6),
+      surfaceContainerHighest: Color(0xFFD9E5DE),
       onSurfaceVariant: LokaColors.inkSecondaryLight,
       outline: LokaColors.outlineLight,
-      outlineVariant: Color(0xFFE5ECF2),
+      outlineVariant: LokaColors.outlineVariantLight,
     );
 
     return _buildTheme(
@@ -47,24 +49,26 @@ class LokaTheme {
       onPrimary: LokaColors.onPrimaryDark,
       primaryContainer: LokaColors.primaryContainerDark,
       onPrimaryContainer: LokaColors.onPrimaryContainerDark,
-      secondary: Color(0xFF8FB3D4),
-      onSecondary: Color(0xFF0C2236),
-      secondaryContainer: Color(0xFF1D344A),
-      onSecondaryContainer: Color(0xFFD4E5F5),
-      tertiary: Color(0xFF66C7E2),
-      onTertiary: Color(0xFF062936),
+      secondary: Color(0xFF83B8AC),
+      onSecondary: Color(0xFF0A2621),
+      secondaryContainer: Color(0xFF1A332E),
+      onSecondaryContainer: Color(0xFFD3EAE4),
+      tertiary: LokaColors.accentWarmDark,
+      onTertiary: Color(0xFF3E1C0E),
+      tertiaryContainer: LokaColors.accentWarmContainerDark,
+      onTertiaryContainer: LokaColors.onAccentWarmContainerDark,
       error: LokaColors.poorDark,
       onError: Color(0xFF2B0908),
       surface: LokaColors.surfaceDark,
       onSurface: LokaColors.inkPrimaryDark,
-      surfaceContainerLowest: Color(0xFF0A0F14),
+      surfaceContainerLowest: Color(0xFF080E0D),
       surfaceContainerLow: LokaColors.backgroundDark,
       surfaceContainer: LokaColors.surfaceDark,
       surfaceContainerHigh: LokaColors.surfaceVariantDark,
-      surfaceContainerHighest: Color(0xFF283645),
+      surfaceContainerHighest: Color(0xFF243733),
       onSurfaceVariant: LokaColors.inkSecondaryDark,
       outline: LokaColors.outlineDark,
-      outlineVariant: Color(0xFF23303D),
+      outlineVariant: LokaColors.outlineVariantDark,
     );
 
     return _buildTheme(
@@ -88,12 +92,12 @@ class LokaTheme {
     final textTheme = baseTextTheme.copyWith(
       headlineSmall: baseTextTheme.headlineSmall?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
+        letterSpacing: -0.35,
         color: colorScheme.onSurface,
       ),
       titleLarge: baseTextTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
+        letterSpacing: -0.25,
         color: colorScheme.onSurface,
       ),
       titleMedium: baseTextTheme.titleMedium?.copyWith(
@@ -160,9 +164,25 @@ class LokaTheme {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colorScheme.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(LokaRadii.md),
+          borderSide: BorderSide(color: colorScheme.outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(LokaRadii.md),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(LokaRadii.md),
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 50),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(LokaRadii.md),
           ),
@@ -183,7 +203,16 @@ class LokaTheme {
         backgroundColor: colorScheme.surface,
         elevation: 0,
         indicatorColor: colorScheme.primaryContainer,
+        indicatorShape: const StadiumBorder(),
         surfaceTintColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+          );
+        }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return textTheme.labelSmall?.copyWith(

@@ -438,42 +438,57 @@ class _CafeRouteScreenState extends ConsumerState<CafeRouteScreen> {
                           ),
                         )
                       else if (_route != null) ...[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              formatRouteDuration(_route!.durationSeconds),
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w700,
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    formatRouteDuration(_route!.durationSeconds),
+                                    style: theme.textTheme.headlineSmall
+                                        ?.copyWith(
+                                          color: theme.colorScheme.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 3),
+                                    child: Text(
+                                      formatDistance(_route!.distanceMeters),
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Text(
-                                formatDistance(_route!.distanceMeters),
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                              if (_route!.steps.isNotEmpty)
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      setState(() => _showSteps = !_showSteps),
+                                  icon: Icon(
+                                    _showSteps
+                                        ? Icons.expand_more_rounded
+                                        : Icons.expand_less_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    'Langkah Rute (${_route!.steps.length})',
+                                  ),
                                 ),
-                              ),
-                            ),
-                            const Spacer(),
-                            if (_route!.steps.isNotEmpty)
-                              TextButton.icon(
-                                onPressed: () =>
-                                    setState(() => _showSteps = !_showSteps),
-                                icon: Icon(
-                                  _showSteps
-                                      ? Icons.expand_more_rounded
-                                      : Icons.expand_less_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  'Langkah Rute (${_route!.steps.length})',
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                         if (_route!.isFallbackDirectLine)
                           Text(

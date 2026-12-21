@@ -37,8 +37,8 @@ class WfcMetricPill extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 7 : 9,
-        vertical: compact ? 3 : 5,
+        horizontal: compact ? 9 : 11,
+        vertical: compact ? 4.5 : 6,
       ),
       decoration: BoxDecoration(
         color: bg,

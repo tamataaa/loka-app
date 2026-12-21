@@ -57,6 +57,7 @@ class _LokaMapViewState extends State<LokaMapView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     const osmTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
     const darkMapColorFilter = ColorFilter.matrix(<double>[
       -0.88, 0, 0, 0, 232,
@@ -110,12 +111,12 @@ class _LokaMapViewState extends State<LokaMapView> {
                   .map(
                     (cafe) => Marker(
                       point: LatLng(cafe.latitude, cafe.longitude),
-                      width: _showCafeNames ? 180 : 36,
-                      height: _showCafeNames ? 42 : 36,
-                      // Keep the 36px cup center pinned on the exact coordinate
+                      width: _showCafeNames ? 188 : 44,
+                      height: _showCafeNames ? 44 : 44,
+                      // Keep the 44px cup center pinned on the exact coordinate
                       // when expanding right to show the cafe name.
                       alignment: _showCafeNames
-                          ? const Alignment(0.8, 0.0)
+                          ? const Alignment(0.766, 0.0)
                           : Alignment.center,
                       child: _CafePinMarker(
                         cafe: cafe,
@@ -137,7 +138,7 @@ class _LokaMapViewState extends State<LokaMapView> {
         // Floating right-side map controls (Zoom + GPS)
         Positioned(
           right: LokaSpacing.md,
-          bottom: 224,
+          bottom: bottomInset + 224,
           child: Column(
             children: [
               _MapControlButton(
@@ -157,10 +158,7 @@ class _LokaMapViewState extends State<LokaMapView> {
                             ? Icons.my_location_rounded
                             : Icons.location_searching_rounded,
                         size: 20,
-                        color:
-                            widget.location.isLiveGps && widget.isFollowingUser
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface,
+                        color: theme.colorScheme.primary,
                       ),
               ),
               const SizedBox(height: LokaSpacing.xs),
@@ -173,7 +171,11 @@ class _LokaMapViewState extends State<LokaMapView> {
                     (camera.zoom + 1.0).clamp(10.5, 18.0),
                   );
                 },
-                child: const Icon(Icons.add_rounded, size: 20),
+                child: Icon(
+                  Icons.add_rounded,
+                  size: 21,
+                  color: theme.colorScheme.primary,
+                ),
               ),
               const SizedBox(height: LokaSpacing.xs),
               _MapControlButton(
@@ -185,7 +187,11 @@ class _LokaMapViewState extends State<LokaMapView> {
                     (camera.zoom - 1.0).clamp(10.5, 18.0),
                   );
                 },
-                child: const Icon(Icons.remove_rounded, size: 20),
+                child: Icon(
+                  Icons.remove_rounded,
+                  size: 21,
+                  color: theme.colorScheme.primary,
+                ),
               ),
             ],
           ),
@@ -193,12 +199,12 @@ class _LokaMapViewState extends State<LokaMapView> {
         // Compact OpenStreetMap / Leaflet attribution chip
         Positioned(
           left: LokaSpacing.sm,
-          bottom: 222,
+          bottom: bottomInset + 220,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(4),
+              color: theme.colorScheme.surface.withValues(alpha: 0.90),
+              borderRadius: BorderRadius.circular(LokaRadii.pill),
             ),
             child: Text(
               '© OpenStreetMap · Leaflet',
@@ -235,31 +241,45 @@ class _CafePinMarker extends StatelessWidget {
     final iconSize = isSelected ? 17.0 : 15.0;
 
     final pinIcon = SizedBox(
-      width: 36,
-      height: 36,
+      width: 44,
+      height: 44,
       child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          width: circleSize,
-          height: circleSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: fillColor,
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x33000000),
-                blurRadius: 5,
-                offset: Offset(0, 2),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (isSelected)
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.colorScheme.primary.withValues(alpha: 0.22),
+                ),
               ),
-            ],
-          ),
-          child: Icon(
-            Icons.local_cafe_rounded,
-            size: iconSize,
-            color: Colors.white,
-          ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              width: circleSize,
+              height: circleSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: fillColor,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 5,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Icon(
+                Icons.local_cafe_rounded,
+                size: iconSize,
+                color: Colors.white,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -336,17 +356,26 @@ class _MapControlButton extends StatelessWidget {
     final theme = Theme.of(context);
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: theme.colorScheme.surface,
-        elevation: 2,
-        shadowColor: const Color(0x22000000),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LokaRadii.md),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x180D2E2A),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
         ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(LokaRadii.md),
-          onTap: onPressed,
-          child: SizedBox(width: 48, height: 48, child: Center(child: child)),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onPressed,
+            child: SizedBox(width: 48, height: 48, child: Center(child: child)),
+          ),
         ),
       ),
     );

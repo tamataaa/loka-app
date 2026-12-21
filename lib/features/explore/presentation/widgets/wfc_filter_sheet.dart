@@ -10,6 +10,7 @@ import 'package:loka/features/explore/presentation/providers/wfc_filter_provider
 Future<void> showWfcFilterSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) => const _WfcFilterSheetContent(),

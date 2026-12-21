@@ -10,6 +10,7 @@ class CafeReportInput {
     this.wifiUpMbps,
     this.outletAvailability,
     this.noiseLevel,
+    this.ispName,
     this.note,
   });
 
@@ -18,6 +19,7 @@ class CafeReportInput {
   final double? wifiUpMbps;
   final OutletAvailability? outletAvailability;
   final NoiseLevel? noiseLevel;
+  final String? ispName;
   final String? note;
 
   bool get hasAnySignal {

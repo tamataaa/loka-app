@@ -84,12 +84,18 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
           child: Row(
             children: [
               Expanded(
-                child: Material(
-                  color: theme.colorScheme.surface,
-                  elevation: 2,
-                  shadowColor: const Color(0x1F000000),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(LokaRadii.lg),
+                child: Container(
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(LokaRadii.pill),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x180D2E2A),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _searchController,
@@ -99,7 +105,9 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
                         onChanged: _onSearchChanged,
                         onSubmitted: _onSearchSubmitted,
                         textInputAction: TextInputAction.search,
+                        textAlignVertical: TextAlignVertical.center,
                         decoration: InputDecoration(
+                          filled: false,
                           hintText: 'Cari spot WFC di Semarang...',
                           hintStyle: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -107,6 +115,7 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
                           prefixIcon: Icon(
                             Icons.search_rounded,
                             color: theme.colorScheme.onSurfaceVariant,
+                            size: 21,
                           ),
                           suffixIcon: value.text.isNotEmpty
                               ? IconButton(
@@ -123,9 +132,11 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
                                 )
                               : null,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: LokaSpacing.sm,
-                            vertical: 14,
+                            vertical: 12,
                           ),
                         ),
                       );
@@ -137,42 +148,51 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
               // Precision Filter Sheet trigger
               Tooltip(
                 message: 'Filter WFC Presisi',
-                child: Material(
-                  color: filter.activeFilterCount > 0
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.surface,
-                  elevation: 2,
-                  shadowColor: const Color(0x1F000000),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(LokaRadii.lg),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: filter.activeFilterCount > 0
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x180D2E2A),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(LokaRadii.lg),
-                    onTap: widget.onOpenFullFilter,
-                    child: SizedBox(
-                      height: 48,
-                      width: filter.activeFilterCount > 0 ? 64 : 48,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.tune_rounded,
-                            size: 20,
-                            color: filter.activeFilterCount > 0
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurface,
-                          ),
-                          if (filter.activeFilterCount > 0) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              '${filter.activeFilterCount}',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: theme.colorScheme.onPrimary,
-                                fontWeight: FontWeight.w700,
-                              ),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: widget.onOpenFullFilter,
+                      child: SizedBox(
+                        height: 50,
+                        width: filter.activeFilterCount > 0 ? 64 : 50,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.tune_rounded,
+                              size: 21,
+                              color: filter.activeFilterCount > 0
+                                  ? theme.colorScheme.onPrimary
+                                  : theme.colorScheme.primary,
                             ),
+                            if (filter.activeFilterCount > 0) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                '${filter.activeFilterCount}',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -184,30 +204,39 @@ class _QuickFilterBarState extends ConsumerState<QuickFilterBar> {
                 message: viewMode == ExploreViewMode.map
                     ? 'Lihat sebagai daftar'
                     : 'Lihat di peta',
-                child: Material(
-                  color: theme.colorScheme.surface,
-                  elevation: 2,
-                  shadowColor: const Color(0x1F000000),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(LokaRadii.lg),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x180D2E2A),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(LokaRadii.lg),
-                    onTap: () {
-                      ref.read(exploreViewModeProvider.notifier).state =
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () {
+                        ref.read(exploreViewModeProvider.notifier).state =
+                            viewMode == ExploreViewMode.map
+                            ? ExploreViewMode.list
+                            : ExploreViewMode.map;
+                      },
+                      child: SizedBox(
+                        width: 50,
+                        height: 50,
+                        child: Icon(
                           viewMode == ExploreViewMode.map
-                          ? ExploreViewMode.list
-                          : ExploreViewMode.map;
-                    },
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Icon(
-                        viewMode == ExploreViewMode.map
-                            ? Icons.view_list_rounded
-                            : Icons.map_outlined,
-                        size: 20,
-                        color: theme.colorScheme.onSurface,
+                              ? Icons.view_list_rounded
+                              : Icons.map_outlined,
+                          size: 21,
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -300,31 +329,59 @@ class _QuickFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FilterChip(
-      selected: selected,
-      showCheckmark: false,
-      avatar: Icon(
-        icon,
-        size: 15,
+    return DecoratedBox(
+      decoration: BoxDecoration(
         color: selected
-            ? theme.colorScheme.onPrimaryContainer
-            : theme.colorScheme.onSurfaceVariant,
+            ? theme.colorScheme.primaryContainer
+            : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(LokaRadii.pill),
+        border: Border.all(
+          color: selected
+              ? theme.colorScheme.primary
+              : Colors.transparent,
+          width: selected ? 1.2 : 0,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x140D2E2A),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
-      label: Text(label),
-      labelStyle: theme.textTheme.labelMedium?.copyWith(
-        color: selected
-            ? theme.colorScheme.onPrimaryContainer
-            : theme.colorScheme.onSurface,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(LokaRadii.pill),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(LokaRadii.pill),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected
+                      ? theme.colorScheme.onPrimaryContainer
+                      : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: selected
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      backgroundColor: theme.colorScheme.surface,
-      selectedColor: theme.colorScheme.primaryContainer,
-      side: BorderSide(
-        color: selected
-            ? theme.colorScheme.primary
-            : theme.colorScheme.outlineVariant,
-      ),
-      onSelected: (_) => onTap(),
     );
   }
 }

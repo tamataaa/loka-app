@@ -2,37 +2,51 @@ import 'package:flutter/material.dart';
 
 /// Semantic design tokens for Loka.
 ///
-/// Strategy: Restrained Product UI built around Signal Teal with crisp
-/// neutral light/dark surfaces and high-legibility telemetry status roles.
+/// Strategy: Fresh editorial UI built around Warm Off-White surfaces, crisp
+/// white cards, Signal Teal / Matcha primary tones, and warm coffee/amber
+/// accents inspired by the Figma brand identity.
 class LokaColors {
   const LokaColors._();
 
-  // Brand Primary — Signal Teal (distinctive against OSM/Carto map tiles)
-  static const Color primaryLight = Color(0xFF0D7A6F);
+  // Brand Primary — Signal Teal & Soft Matcha
+  static const Color primaryLight = Color(0xFF0F766E);
   static const Color onPrimaryLight = Color(0xFFFFFFFF);
-  static const Color primaryContainerLight = Color(0xFFD3F2ED);
-  static const Color onPrimaryContainerLight = Color(0xFF053832);
+  static const Color primaryContainerLight = Color(0xFFDCEFE9);
+  static const Color onPrimaryContainerLight = Color(0xFF083D37);
 
-  static const Color primaryDark = Color(0xFF39C6B5);
+  static const Color primaryDark = Color(0xFF3CC6B6);
   static const Color onPrimaryDark = Color(0xFF042A26);
-  static const Color primaryContainerDark = Color(0xFF0C4D46);
+  static const Color primaryContainerDark = Color(0xFF0D4D46);
   static const Color onPrimaryContainerDark = Color(0xFFCFF4EF);
 
-  // Neutral Surfaces — Light (cool-neutral, never coffee-cream)
-  static const Color backgroundLight = Color(0xFFF6F8FA);
+  // Neutral Surfaces — Light (Warm Off-White / Matcha mist + clean white cards)
+  static const Color splashBackgroundLight = Color(0xFFF2F8F3);
+  static const Color backgroundLight = Color(0xFFF4F8F4);
   static const Color surfaceLight = Color(0xFFFFFFFF);
-  static const Color surfaceVariantLight = Color(0xFFEEF2F6);
-  static const Color outlineLight = Color(0xFFD6DEE6);
-  static const Color inkPrimaryLight = Color(0xFF101820);
-  static const Color inkSecondaryLight = Color(0xFF475569);
+  static const Color surfaceVariantLight = Color(0xFFEBF3EE);
+  static const Color outlineLight = Color(0xFFD3E1DA);
+  static const Color outlineVariantLight = Color(0xFFE3ECE7);
+  static const Color inkPrimaryLight = Color(0xFF0D2E2A);
+  static const Color inkSecondaryLight = Color(0xFF4B635E);
 
-  // Neutral Surfaces — Dark (first-class late-night WFC mode)
-  static const Color backgroundDark = Color(0xFF0D1217);
-  static const Color surfaceDark = Color(0xFF151D25);
-  static const Color surfaceVariantDark = Color(0xFF1F2A35);
-  static const Color outlineDark = Color(0xFF2D3B49);
-  static const Color inkPrimaryDark = Color(0xFFF1F5F9);
-  static const Color inkSecondaryDark = Color(0xFF9FB0C3);
+  // Neutral Surfaces — Dark (harmonized deep pine/teal charcoal for late-night WFC)
+  static const Color backgroundDark = Color(0xFF0C1412);
+  static const Color surfaceDark = Color(0xFF131E1C);
+  static const Color surfaceVariantDark = Color(0xFF1B2B28);
+  static const Color outlineDark = Color(0xFF2B3F3B);
+  static const Color outlineVariantDark = Color(0xFF20302D);
+  static const Color inkPrimaryDark = Color(0xFFF0F6F3);
+  static const Color inkSecondaryDark = Color(0xFF9BB2AC);
+
+  // Warm Coffee / Terracotta & Amber Accents
+  static const Color accentWarmLight = Color(0xFFD88766);
+  static const Color accentWarmContainerLight = Color(0xFFFAF0E8);
+  static const Color onAccentWarmContainerLight = Color(0xFF5A2B16);
+  static const Color accentAmberLight = Color(0xFFC87D2F);
+
+  static const Color accentWarmDark = Color(0xFFE6A082);
+  static const Color accentWarmContainerDark = Color(0xFF3E2419);
+  static const Color onAccentWarmContainerDark = Color(0xFFFCE4D8);
 
   // Telemetry Status Palette (strictly for WFC objective metrics)
   static const Color goodLight = Color(0xFF0F8A5F);
@@ -54,10 +68,10 @@ class LokaColors {
 class LokaRadii {
   const LokaRadii._();
 
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 14;
-  static const double sheet = 20;
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 16;
+  static const double sheet = 24;
   static const double pill = 999;
 }
 

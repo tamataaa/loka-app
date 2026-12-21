@@ -39,31 +39,54 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
     if (allPhotos.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(LokaSpacing.md),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(LokaRadii.lg),
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: theme.colorScheme.outlineVariant),
         ),
-        child: Row(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 44,
-              height: 44,
+              height: 112,
+              width: double.infinity,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(LokaRadii.sm),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    theme.colorScheme.primaryContainer.withValues(alpha: 0.65),
+                    theme.colorScheme.surfaceContainer,
+                  ],
+                ),
               ),
-              child: Icon(
-                Icons.photo_camera_outlined,
-                color: theme.colorScheme.onSurfaceVariant,
+              child: Center(
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 26,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: LokaSpacing.sm),
-            Expanded(
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: LokaSpacing.md,
+                vertical: 12,
+              ),
               child: Text(
                 'Belum ada foto lokasi',
-                style: theme.textTheme.titleSmall,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -105,84 +128,105 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
             ),
           ),
         if (categories.length > 1) const SizedBox(height: LokaSpacing.sm),
-        SizedBox(
-          height: 176,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: visiblePhotos.length,
-            separatorBuilder: (_, _) => const SizedBox(width: LokaSpacing.sm),
-            itemBuilder: (context, index) {
-              final photo = visiblePhotos[index];
-              return SizedBox(
-                width: 264,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(LokaRadii.lg),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.network(
-                        photo.url,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          color: theme.colorScheme.surfaceContainer,
-                          child: Icon(
-                            Icons.photo_outlined,
-                            size: 32,
-                            color: theme.colorScheme.onSurfaceVariant,
+        Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height: 188,
+            child: visiblePhotos.length == 1
+                ? _PhotoTile(photo: visiblePhotos.first, theme: theme)
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.all(8),
+                    itemCount: visiblePhotos.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: LokaSpacing.xs),
+                    itemBuilder: (context, index) {
+                      return SizedBox(
+                        width: 268,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: _PhotoTile(
+                            photo: visiblePhotos[index],
+                            theme: theme,
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xCC0D1217),
-                            borderRadius: BorderRadius.circular(LokaRadii.pill),
-                          ),
-                          child: Text(
-                            photo.category.label,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (photo.caption != null && photo.caption!.isNotEmpty)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.transparent, Color(0xCC0D1217)],
-                              ),
-                            ),
-                            child: Text(
-                              photo.caption!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                      );
+                    },
                   ),
-                ),
-              );
-            },
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.photo, required this.theme});
+
+  final CafePhoto photo;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.network(
+          photo.url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(
+            color: theme.colorScheme.surfaceContainer,
+            child: Icon(
+              Icons.photo_outlined,
+              size: 32,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Positioned(
+          top: 10,
+          left: 10,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xCC0D2E2A),
+              borderRadius: BorderRadius.circular(LokaRadii.pill),
+            ),
+            child: Text(
+              photo.category.label,
+              style: theme.textTheme.labelSmall?.copyWith(color: Colors.white),
+            ),
+          ),
+        ),
+        if (photo.caption != null && photo.caption!.isNotEmpty)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 20, 12, 10),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC0D2E2A)],
+                ),
+              ),
+              child: Text(
+                photo.caption!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -198,6 +242,10 @@ class CommunitySignalsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(LokaSpacing.md),
         child: Column(
@@ -211,8 +259,11 @@ class CommunitySignalsList extends StatelessWidget {
                     children: [
                       Text(
                         'Laporan Kondisi Terbaru',
-                        style: theme.textTheme.titleMedium,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         '${cafe.verifiedCount} verifikasi komunitas · update ${formatRelativeTime(cafe.lastVerifiedAt)}',
                         style: theme.textTheme.bodySmall,
@@ -220,12 +271,25 @@ class CommunitySignalsList extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onContribute != null)
+                if (onContribute != null) ...[
+                  const SizedBox(width: LokaSpacing.xs),
                   TextButton.icon(
                     onPressed: onContribute,
+                    style: TextButton.styleFrom(
+                      backgroundColor: theme.colorScheme.primaryContainer,
+                      foregroundColor: theme.colorScheme.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(LokaRadii.pill),
+                      ),
+                    ),
                     icon: const Icon(Icons.speed_rounded, size: 16),
                     label: const Text('Speedtest'),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: LokaSpacing.md),
@@ -243,7 +307,10 @@ class CommunitySignalsList extends StatelessWidget {
                   children: [
                     if (index > 0) ...[
                       const SizedBox(height: LokaSpacing.sm),
-                      const Divider(),
+                      Divider(
+                        height: 1,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                       const SizedBox(height: LokaSpacing.sm),
                     ],
                     Row(

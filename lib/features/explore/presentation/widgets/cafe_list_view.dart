@@ -57,18 +57,18 @@ class CafeListView extends StatelessWidget {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         LokaSpacing.md,
         LokaSpacing.xs,
         LokaSpacing.md,
-        LokaSpacing.xl,
+        MediaQuery.paddingOf(context).bottom + LokaSpacing.xl,
       ),
       itemCount: cafes.length,
       separatorBuilder: (_, _) => const SizedBox(height: LokaSpacing.sm),
       itemBuilder: (context, index) {
         final cafe = cafes[index];
         return SizedBox(
-          height: 186,
+          height: 198,
           child: CafeSummaryCard(cafe: cafe, onTap: () => onOpenDetail(cafe)),
         );
       },

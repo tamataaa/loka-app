@@ -5,9 +5,14 @@ import 'package:loka/app/router.dart';
 import 'package:loka/app/theme/loka_theme.dart';
 
 class LokaApp extends StatefulWidget {
-  const LokaApp({super.key, this.enableNetworkTiles = true});
+  const LokaApp({
+    super.key,
+    this.enableNetworkTiles = true,
+    this.initialLocation = '/splash',
+  });
 
   final bool enableNetworkTiles;
+  final String initialLocation;
 
   @override
   State<LokaApp> createState() => _LokaAppState();
@@ -16,6 +21,7 @@ class LokaApp extends StatefulWidget {
 class _LokaAppState extends State<LokaApp> {
   late final GoRouter _router = createLokaRouter(
     enableNetworkTiles: widget.enableNetworkTiles,
+    initialLocation: widget.initialLocation,
   );
 
   @override

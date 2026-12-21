@@ -27,7 +27,10 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
   bool _isSubmitting = false;
   String? _prefilledForKey;
 
-  static const _starColor = Color(0xFFF59E0B);
+  static const _starColor = Color(0xFFD98A1F);
+  static const _starOutlineColor = Color(0xFF9C6615);
+  static const _starBgLight = Color(0xFFFFF5E6);
+  static const _starSelectedBgLight = Color(0xFFFDECC8);
 
   static const _ratingLabels = <int, String>{
     1: 'Kurang',
@@ -79,7 +82,8 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
   }) {
     if (cafeId == null) return;
     final existing = _findReviewForCafe(userReviews, cafeId);
-    final key = '$cafeId|${existing?.id ?? 'none'}|${existing?.updatedAt.microsecondsSinceEpoch ?? 0}';
+    final key =
+        '$cafeId|${existing?.id ?? 'none'}|${existing?.updatedAt.microsecondsSinceEpoch ?? 0}';
     if (_prefilledForKey == key) return;
     _prefilledForKey = key;
     if (existing != null) {
@@ -111,7 +115,10 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
       setState(() {
         _selectedCafeId = selected.id;
         _prefilledForKey = null;
-        _applyExistingReviewIfAny(cafeId: selected.id, userReviews: userReviews);
+        _applyExistingReviewIfAny(
+          cafeId: selected.id,
+          userReviews: userReviews,
+        );
       });
     }
   }
@@ -209,9 +216,17 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
     return '$d/$m/${date.year}';
   }
 
+  RoundedRectangleBorder _cardShape(ThemeData theme) {
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final user = ref.watch(currentUserProvider);
     final cafesAsync = ref.watch(allSemarangCafesProvider);
     final cafes = cafesAsync.valueOrNull ?? const <CafeSpot>[];
@@ -239,120 +254,199 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
         : null;
     final isEditing = existingForSelected != null;
 
+    final starTileBg = isDark ? const Color(0xFF2B2418) : _starBgLight;
+    final starTileSelectedBg =
+        isDark ? const Color(0xFF42341A) : _starSelectedBgLight;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Kontribusi & Rating')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          LokaSpacing.md,
-          LokaSpacing.sm,
-          LokaSpacing.md,
-          LokaSpacing.xl,
-        ),
-        children: [
-          if (user == null) ...[
-            Card(
-              color: theme.colorScheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: LokaSpacing.md,
-                  vertical: LokaSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: theme.colorScheme.onSecondaryContainer,
-                    ),
-                    const SizedBox(width: LokaSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Masuk untuk menyimpan penilaian.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          GoRouter.maybeOf(context)?.go('/profile'),
-                      child: const Text('Masuk'),
-                    ),
-                  ],
-                ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            LokaSpacing.md,
+            LokaSpacing.md,
+            LokaSpacing.md,
+            MediaQuery.paddingOf(context).bottom + LokaSpacing.xl,
+          ),
+          children: [
+            Text(
+              'Kontribusi & Rating',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
               ),
             ),
             const SizedBox(height: LokaSpacing.md),
-          ],
 
-          // 1. Cafe Picker
-          Text('Pilih Kafe yang Dikunjungi', style: theme.textTheme.titleSmall),
-          const SizedBox(height: LokaSpacing.xs),
-          Card(
-            child: ListTile(
-              leading: Icon(
-                Icons.local_cafe_rounded,
-                color: theme.colorScheme.primary,
-              ),
-              title: Text(
-                selectedCafe?.name ??
-                    (cafesAsync.isLoading
-                        ? 'Memuat daftar kafe...'
-                        : 'Pilih lokasi kafe'),
-                style: theme.textTheme.titleSmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                selectedCafe?.district ?? 'Pilih kafe',
-                style: theme.textTheme.bodySmall,
-              ),
-              trailing: const Icon(Icons.search_rounded),
-              onTap: cafes.isEmpty
-                  ? null
-                  : () => _openCafePicker(cafes, userReviews),
-            ),
-          ),
-
-          const SizedBox(height: LokaSpacing.md),
-
-          // 2. Rating & Review Form
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(LokaSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isEditing
-                        ? 'Perbarui Penilaian Kunjungan'
-                        : 'Beri Penilaian Kunjungan',
-                    style: theme.textTheme.titleMedium,
+            if (user == null) ...[
+              Card(
+                color: theme.colorScheme.secondaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LokaSpacing.md,
+                    vertical: LokaSpacing.sm,
                   ),
-                  const SizedBox(height: LokaSpacing.sm),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(5, (index) {
-                      final star = index + 1;
-                      final active = star <= _selectedRating;
-                      return IconButton(
-                        tooltip: '$star bintang',
-                        iconSize: 36,
-                        onPressed: _isSubmitting
-                            ? null
-                            : () => setState(() => _selectedRating = star),
-                        icon: Icon(
-                          active
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          color: active
-                              ? _starColor
-                              : theme.colorScheme.outline,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: theme.colorScheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: LokaSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Masuk untuk menyimpan penilaian.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
                         ),
-                      );
-                    }),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            GoRouter.maybeOf(context)?.go('/profile'),
+                        child: const Text('Masuk'),
+                      ),
+                    ],
                   ),
-                  Center(
-                    child: Text(
+                ),
+              ),
+              const SizedBox(height: LokaSpacing.md),
+            ],
+
+            // 1. Cafe Picker
+            Text(
+              'Pilih Kafe yang Dikunjungi',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: LokaSpacing.xs),
+            Card(
+              shape: _cardShape(theme),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: cafes.isEmpty
+                    ? null
+                    : () => _openCafePicker(cafes, userReviews),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: LokaSpacing.md,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: theme.colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.local_cafe_rounded,
+                          color: theme.colorScheme.primary,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: LokaSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              selectedCafe?.name ??
+                                  (cafesAsync.isLoading
+                                      ? 'Memuat daftar kafe...'
+                                      : 'Pilih lokasi kafe'),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              selectedCafe?.district ?? 'Pilih kafe',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.search_rounded,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: LokaSpacing.md),
+
+            // 2. Rating & Review Form
+            Card(
+              shape: _cardShape(theme),
+              child: Padding(
+                padding: const EdgeInsets.all(LokaSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isEditing
+                          ? 'Perbarui Penilaian Kunjungan'
+                          : 'Beri Penilaian Kunjungan',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: LokaSpacing.sm),
+                    Row(
+                      children: List.generate(5, (index) {
+                        final star = index + 1;
+                        final active = star <= _selectedRating;
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              left: index == 0 ? 0 : 4,
+                              right: index == 4 ? 0 : 4,
+                            ),
+                            child: Tooltip(
+                              message: '$star bintang',
+                              child: Material(
+                                color: active ? starTileSelectedBg : starTileBg,
+                                borderRadius: BorderRadius.circular(14),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: _isSubmitting
+                                      ? null
+                                      : () => setState(
+                                          () => _selectedRating = star,
+                                        ),
+                                  child: SizedBox(
+                                    height: 52,
+                                    child: Icon(
+                                      active
+                                          ? Icons.star_rounded
+                                          : Icons.star_outline_rounded,
+                                      size: 26,
+                                      color: active
+                                          ? _starColor
+                                          : (isDark
+                                                ? const Color(0xFFD6A85E)
+                                                : _starOutlineColor),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: LokaSpacing.xs),
+                    Text(
                       _selectedRating > 0
                           ? '$_selectedRating/5 · ${_ratingLabels[_selectedRating]}'
                           : 'Ketuk bintang',
@@ -365,168 +459,213 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                             : FontWeight.w400,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: LokaSpacing.md),
-                  TextField(
-                    controller: _reviewController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Ulasan kunjungan (opsional)',
-                      hintText: 'Tulis ulasan singkat...',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: LokaSpacing.md),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _isSubmitting
-                          ? null
-                          : () => _submitReview(
-                              cafes,
-                              fallbackCafeId: selectedCafe?.id,
-                              isEditing: isEditing,
-                            ),
-                      icon: _isSubmitting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.star_rounded),
-                      label: Text(
-                        isEditing ? 'Perbarui Penilaian' : 'Kirim Penilaian',
+                    const SizedBox(height: LokaSpacing.md),
+                    TextField(
+                      controller: _reviewController,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: 'Ulasan kunjungan (opsional)',
+                        hintText: 'Tulis ulasan singkat...',
+                        filled: true,
+                        fillColor: theme.colorScheme.surfaceContainerLow,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary,
+                            width: 1.5,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: LokaSpacing.md),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: FilledButton.icon(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => _submitReview(
+                                cafes,
+                                fallbackCafeId: selectedCafe?.id,
+                                isEditing: isEditing,
+                              ),
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: _isSubmitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.star_outline_rounded, size: 20),
+                        label: Text(
+                          isEditing ? 'Perbarui Penilaian' : 'Kirim Penilaian',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
 
-          const SizedBox(height: LokaSpacing.lg),
+            const SizedBox(height: LokaSpacing.md),
 
-          // 3. User's Rating History
-          Text('Riwayat Penilaian Saya', style: theme.textTheme.titleMedium),
-          const SizedBox(height: LokaSpacing.xs),
-          if (user == null)
+            // 3. User's Rating History (cohesive single card)
             Card(
+              shape: _cardShape(theme),
               child: Padding(
                 padding: const EdgeInsets.all(LokaSpacing.md),
-                child: Text(
-                  'Masuk untuk melihat riwayat penilaian.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            )
-          else if (userReviewsAsync.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(LokaSpacing.md),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (userReviews.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(LokaSpacing.md),
-                child: Text(
-                  'Belum ada penilaian.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            )
-          else
-            ...userReviews.map((review) {
-              final cafe = cafeMap[review.cafeId];
-              final cafeName = cafe?.name ?? 'Kafe Semarang';
-              return Padding(
-                padding: const EdgeInsets.only(bottom: LokaSpacing.sm),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(LokaSpacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Riwayat Penilaian Saya',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: LokaSpacing.xs),
+                    if (user == null)
+                      Text(
+                        'Masuk untuk melihat riwayat penilaian.',
+                        style: theme.textTheme.bodySmall,
+                      )
+                    else if (userReviewsAsync.isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: LokaSpacing.md),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (userReviews.isEmpty)
+                      Text(
+                        'Belum ada penilaian.',
+                        style: theme.textTheme.bodySmall,
+                      )
+                    else
+                      ...userReviews.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final review = entry.value;
+                        final cafe = cafeMap[review.cafeId];
+                        final cafeName = cafe?.name ?? 'Kafe Semarang';
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    cafeName,
-                                    style: theme.textTheme.titleSmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Row(
+                            if (idx > 0) ...[
+                              const SizedBox(height: LokaSpacing.sm),
+                              Divider(
+                                height: 1,
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                              const SizedBox(height: LokaSpacing.sm),
+                            ] else
+                              const SizedBox(height: LokaSpacing.xs),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      ...List.generate(
-                                        5,
-                                        (i) => Icon(
-                                          i < review.rating
-                                              ? Icons.star_rounded
-                                              : Icons.star_outline_rounded,
-                                          size: 16,
-                                          color: i < review.rating
-                                              ? _starColor
-                                              : theme.colorScheme.outline,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
                                       Text(
-                                        _formatDate(review.visitedAt),
-                                        style: theme.textTheme.labelSmall
+                                        cafeName,
+                                        style: theme.textTheme.titleSmall
                                             ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
+                                              fontWeight: FontWeight.w700,
                                             ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          ...List.generate(
+                                            5,
+                                            (i) => Icon(
+                                              i < review.rating
+                                                  ? Icons.star_rounded
+                                                  : Icons.star_outline_rounded,
+                                              size: 16,
+                                              color: i < review.rating
+                                                  ? _starColor
+                                                  : theme.colorScheme.outline,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _formatDate(review.visitedAt),
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit penilaian',
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedCafeId = review.cafeId;
+                                      _prefilledForKey = null;
+                                      _applyExistingReviewIfAny(
+                                        cafeId: review.cafeId,
+                                        userReviews: userReviews,
+                                      );
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 20,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Hapus penilaian',
+                                  onPressed: () =>
+                                      _deleteReview(review, cafeName),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (review.reviewText != null &&
+                                review.reviewText!.isNotEmpty) ...[
+                              const SizedBox(height: LokaSpacing.xs),
+                              Text(
+                                review.reviewText!,
+                                style: theme.textTheme.bodyMedium,
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Edit penilaian',
-                              onPressed: () {
-                                setState(() {
-                                  _selectedCafeId = review.cafeId;
-                                  _prefilledForKey = null;
-                                  _applyExistingReviewIfAny(
-                                    cafeId: review.cafeId,
-                                    userReviews: userReviews,
-                                  );
-                                });
-                              },
-                              icon: const Icon(Icons.edit_outlined, size: 20),
-                            ),
-                            IconButton(
-                              tooltip: 'Hapus penilaian',
-                              onPressed: () => _deleteReview(review, cafeName),
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 20,
-                              ),
-                            ),
+                            ],
                           ],
-                        ),
-                        if (review.reviewText != null &&
-                            review.reviewText!.isNotEmpty) ...[
-                          const SizedBox(height: LokaSpacing.xs),
-                          Text(
-                            review.reviewText!,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                        );
+                      }),
+                  ],
                 ),
-              );
-            }),
-        ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

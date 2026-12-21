@@ -191,6 +191,7 @@ Future<void> showSaveToCollectionSheet(
   if (user == null) {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
@@ -240,6 +241,7 @@ Future<void> showSaveToCollectionSheet(
 
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _SaveToCollectionSheet(cafe: cafe),

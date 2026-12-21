@@ -27,6 +27,7 @@ class SupabaseCafeReportRepository implements CafeReportRepository {
   }) async {
     await _authRepository.ensureProfileExists(user);
     final trimmedNote = input.note?.trim();
+    final trimmedIsp = input.ispName?.trim();
     await _client.from('cafe_reports').insert({
       'cafe_id': input.cafeId,
       'user_id': user.id,
@@ -35,6 +36,9 @@ class SupabaseCafeReportRepository implements CafeReportRepository {
       'wifi_up_mbps': input.wifiUpMbps,
       'outlet_availability': input.outletAvailability?.dbValue,
       'noise_level': input.noiseLevel?.dbValue,
+      'isp_name': (trimmedIsp != null && trimmedIsp.isNotEmpty)
+          ? trimmedIsp
+          : null,
       'note': (trimmedNote != null && trimmedNote.isNotEmpty)
           ? trimmedNote
           : null,

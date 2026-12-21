@@ -9,10 +9,14 @@ import 'package:loka/features/contribute/presentation/screens/contribute_screen.
 import 'package:loka/features/contribute/presentation/screens/speedtest_screen.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
 import 'package:loka/features/explore/presentation/screens/explore_screen.dart';
+import 'package:loka/features/splash/presentation/screens/splash_screen.dart';
 
-GoRouter createLokaRouter({bool enableNetworkTiles = true}) {
+GoRouter createLokaRouter({
+  bool enableNetworkTiles = true,
+  String initialLocation = '/splash',
+}) {
   return GoRouter(
-    initialLocation: '/explore',
+    initialLocation: initialLocation,
     redirect: (context, state) {
       if (state.uri.host == 'login-callback' ||
           state.uri.path == '/login-callback') {
@@ -21,6 +25,10 @@ GoRouter createLokaRouter({bool enableNetworkTiles = true}) {
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return LokaShellScreen(navigationShell: navigationShell);

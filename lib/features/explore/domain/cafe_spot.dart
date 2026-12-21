@@ -91,6 +91,7 @@ class CafeReport {
     this.wifiUpMbps,
     this.outletAvailability,
     this.noiseLevel,
+    this.ispName,
     this.note,
   });
 
@@ -101,6 +102,7 @@ class CafeReport {
   final double? wifiUpMbps;
   final OutletAvailability? outletAvailability;
   final NoiseLevel? noiseLevel;
+  final String? ispName;
   final String? note;
 
   factory CafeReport.fromJson(Map<String, dynamic> json) {
@@ -118,6 +120,7 @@ class CafeReport {
       noiseLevel: json['noise_level'] != null
           ? NoiseLevel.fromDb(json['noise_level'].toString())
           : null,
+      ispName: json['isp_name']?.toString(),
       note: json['note']?.toString(),
     );
   }
@@ -208,6 +211,17 @@ class CafeSpot {
   final DateTime? lastVerifiedAt;
   final List<CafePhoto> photos;
   final List<CafeReport> recentReports;
+
+  /// Latest reported internet provider (ISP) name from recent check-ins.
+  String? get latestIspName {
+    for (final report in recentReports) {
+      final cleaned = report.ispName?.trim();
+      if (cleaned != null && cleaned.isNotEmpty) {
+        return cleaned;
+      }
+    }
+    return null;
+  }
 
   /// Objective productivity score (0–100) derived strictly from WFC signals.
   int get wfcScore {

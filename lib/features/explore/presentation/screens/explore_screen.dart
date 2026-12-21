@@ -79,6 +79,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantic = context.lokaColors;
     final location = ref.watch(locationProvider);
     final cafesAsync = ref.watch(exploreCafesProvider);
     final selectedCafeId = ref.watch(selectedCafeIdProvider);
@@ -144,6 +145,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     });
 
     final cafesList = cafesAsync.valueOrNull ?? const <CafeSpot>[];
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     if (viewMode == ExploreViewMode.list) {
       return SafeArea(
@@ -258,35 +260,45 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         Flexible(
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                              horizontal: 12,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.surface.withValues(
-                                alpha: 0.94,
+                                alpha: 0.96,
                               ),
                               borderRadius: BorderRadius.circular(
                                 LokaRadii.pill,
                               ),
-                              border: Border.all(
-                                color: theme.colorScheme.outlineVariant,
-                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x140D2E2A),
+                                  blurRadius: 10,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.place_rounded,
-                                  size: 14,
-                                  color: theme.colorScheme.primary,
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: location.isLiveGps
+                                        ? semantic.good
+                                        : theme.colorScheme.primary,
+                                  ),
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(width: 7),
                                 Flexible(
                                   child: Text(
                                     '${cafesList.length} spot · ${location.label}',
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
+                                      color: theme.colorScheme.onSurface,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
@@ -310,7 +322,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         Positioned(
           left: 0,
           right: 0,
-          bottom: LokaSpacing.xs,
+          bottom: bottomInset + LokaSpacing.xs,
           child: cafesAsync.when(
             data: (cafes) {
               if (cafes.isEmpty) {
@@ -434,8 +446,14 @@ class _LoadingListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ListView.separated(
-      padding: const EdgeInsets.all(LokaSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        LokaSpacing.md,
+        LokaSpacing.md,
+        LokaSpacing.md,
+        bottomInset + LokaSpacing.md,
+      ),
       itemCount: 4,
       separatorBuilder: (_, _) => const SizedBox(height: LokaSpacing.sm),
       itemBuilder: (_, _) =>

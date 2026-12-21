@@ -98,18 +98,57 @@ class _CafeDetailBody extends ConsumerWidget {
       closeTime: cafe.closeTime,
       is24Hours: cafe.is24Hours,
     );
+    final canPop = Navigator.of(context).canPop();
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(cafe.district),
+        backgroundColor: theme.scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        automaticallyImplyLeading: false,
+        titleSpacing: canPop ? 8 : LokaSpacing.md,
+        leading: canPop
+            ? Padding(
+                padding: const EdgeInsets.only(left: LokaSpacing.md),
+                child: Center(
+                  child: Material(
+                    color: theme.colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.of(context).maybePop(),
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Icons.arrow_back_rounded,
+                          size: 20,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        leadingWidth: canPop ? 56 : null,
+        title: Text(
+          cafe.district,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: LokaSpacing.sm),
+            padding: const EdgeInsets.only(right: LokaSpacing.md),
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+                  horizontal: 14,
+                  vertical: 7,
                 ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primaryContainer,
@@ -118,7 +157,7 @@ class _CafeDetailBody extends ConsumerWidget {
                 child: Text(
                   'Skor WFC ${cafe.wfcScore}/100',
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onPrimaryContainer,
+                    color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -130,13 +169,32 @@ class _CafeDetailBody extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           LokaSpacing.md,
-          LokaSpacing.sm,
+          LokaSpacing.xs,
           LokaSpacing.md,
-          104,
+          112,
         ),
         children: [
-          // Header: Name, Tagline, Address & Open Status
-          Text(cafe.name, style: theme.textTheme.headlineSmall),
+          // Eyebrow location label
+          Text(
+            '${cafe.city.toUpperCase()}  /  ${cafe.district.toUpperCase()}',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.3,
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Header: Name, Tagline, Address & Open Status Pill
+          Text(
+            cafe.name,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              height: 1.15,
+            ),
+          ),
           if (cafe.tagline.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
@@ -146,44 +204,42 @@ class _CafeDetailBody extends ConsumerWidget {
               ),
             ),
           ],
-          const SizedBox(height: LokaSpacing.xs),
-          Row(
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 16,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  '${cafe.address} · ${formatDistance(cafe.distanceMeters)}',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isOpen ? semantic.good : semantic.poor,
-                ),
+          Text(
+            '${cafe.address} · ${formatDistance(cafe.distanceMeters)}',
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isOpen ? semantic.goodContainer : semantic.poorContainer,
+                borderRadius: BorderRadius.circular(LokaRadii.pill),
               ),
-              const SizedBox(width: 6),
-              Text(
-                '${isOpen ? 'Sedang Buka' : 'Tutup'} · ${formatOperatingHours(openTime: cafe.openTime, closeTime: cafe.closeTime, is24Hours: cafe.is24Hours)}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: isOpen
-                      ? semantic.good
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isOpen ? semantic.good : semantic.poor,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    '${isOpen ? 'Buka' : 'Tutup'} · ${formatOperatingHours(openTime: cafe.openTime, closeTime: cafe.closeTime, is24Hours: cafe.is24Hours)}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: isOpen ? semantic.good : semantic.poor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
 
           const SizedBox(height: LokaSpacing.md),
@@ -211,44 +267,72 @@ class _CafeDetailBody extends ConsumerWidget {
           _CafeRatingsCard(cafe: cafe),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            LokaSpacing.md,
-            LokaSpacing.sm,
-            LokaSpacing.md,
-            LokaSpacing.sm,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(
-              top: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              LokaSpacing.md,
+              LokaSpacing.sm,
+              LokaSpacing.md,
+              LokaSpacing.sm,
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      showSaveToCollectionSheet(context, ref, cafe),
-                  icon: Icon(
-                    isSaved
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_add_outlined,
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          showSaveToCollectionSheet(context, ref, cafe),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.colorScheme.primary,
+                        side: BorderSide(
+                          color: isSaved
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.outline,
+                          width: 1.2,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      icon: Icon(
+                        isSaved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        size: 20,
+                      ),
+                      label: Text(isSaved ? 'Tersimpan' : 'Simpan'),
+                    ),
                   ),
-                  label: Text(isSaved ? 'Tersimpan' : 'Simpan'),
                 ),
-              ),
-              const SizedBox(width: LokaSpacing.sm),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  onPressed: () => _openInAppRoute(context),
-                  icon: const Icon(Icons.directions_rounded),
-                  label: const Text('Buka Rute'),
+                const SizedBox(width: LokaSpacing.sm),
+                Expanded(
+                  flex: 3,
+                  child: SizedBox(
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed: () => _openInAppRoute(context),
+                      style: FilledButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      icon: const Icon(Icons.near_me_outlined, size: 19),
+                      label: const Text('Buka Rute'),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -273,6 +357,10 @@ class _CafeRatingsCard extends ConsumerWidget {
         : reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
 
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(LokaSpacing.md),
         child: Column(
@@ -286,13 +374,30 @@ class _CafeRatingsCard extends ConsumerWidget {
                     children: [
                       Text(
                         'Penilaian Pengunjung',
-                        style: theme.textTheme.titleMedium,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      Text(
-                        averageRating != null
-                            ? '${averageRating.toStringAsFixed(1)}/5 · ${reviews.length} penilaian'
-                            : 'Belum ada penilaian',
-                        style: theme.textTheme.bodySmall,
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          if (averageRating != null) ...[
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 15,
+                              color: _starColor,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              averageRating != null
+                                  ? '${averageRating.toStringAsFixed(1)}/5 · ${reviews.length} penilaian'
+                                  : 'Belum ada penilaian',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -301,53 +406,72 @@ class _CafeRatingsCard extends ConsumerWidget {
                   onPressed: () => GoRouter.maybeOf(context)?.go(
                     '/contribute?cafeId=${cafe.id}',
                   ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    foregroundColor: theme.colorScheme.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(LokaRadii.pill),
+                    ),
+                  ),
                   icon: const Icon(Icons.star_rounded, size: 16),
                   label: const Text('Beri Rating'),
                 ),
               ],
             ),
             if (reviews.isNotEmpty) ...[
-              const SizedBox(height: LokaSpacing.sm),
-              ...reviews.take(3).map(
-                (review) => Padding(
-                  padding: const EdgeInsets.only(bottom: LokaSpacing.xs),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
+              const SizedBox(height: LokaSpacing.md),
+              ...reviews.take(3).toList().asMap().entries.map((entry) {
+                final idx = entry.key;
+                final review = entry.value;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (idx > 0) ...[
+                      const SizedBox(height: LokaSpacing.sm),
+                      Divider(
+                        height: 1,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                      const SizedBox(height: LokaSpacing.sm),
+                    ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
                             review.reviewerName,
                             style: theme.textTheme.titleSmall,
                           ),
-                          const SizedBox(width: 8),
-                          ...List.generate(
-                            5,
-                            (i) => Icon(
-                              i < review.rating
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              size: 14,
-                              color: i < review.rating
-                                  ? _starColor
-                                  : theme.colorScheme.outline,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (review.reviewText != null &&
-                          review.reviewText!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            review.reviewText!,
-                            style: theme.textTheme.bodySmall,
+                        ),
+                        ...List.generate(
+                          5,
+                          (i) => Icon(
+                            i < review.rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 14,
+                            color: i < review.rating
+                                ? _starColor
+                                : theme.colorScheme.outline,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              ),
+                      ],
+                    ),
+                    if (review.reviewText != null &&
+                        review.reviewText!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          review.reviewText!,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                );
+              }),
             ],
           ],
         ),

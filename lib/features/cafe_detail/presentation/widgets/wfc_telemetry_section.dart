@@ -10,16 +10,35 @@ class WfcTelemetrySection extends StatelessWidget {
 
   final CafeSpot cafe;
 
+  RoundedRectangleBorder _cardShape(ThemeData theme) {
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.lokaColors;
+
+    final wifiVerdictTone = wifiTone(cafe.avgWifiDownMbps);
+    final (Color verdictFg, Color verdictBg) = switch (wifiVerdictTone) {
+      MetricTone.good => (semantic.good, semantic.goodContainer),
+      MetricTone.moderate => (semantic.moderate, semantic.moderateContainer),
+      MetricTone.poor => (semantic.poor, semantic.poorContainer),
+      MetricTone.neutral => (
+        theme.colorScheme.onSurfaceVariant,
+        theme.colorScheme.surfaceContainer,
+      ),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 1. Internet Telemetry Card
         Card(
+          shape: _cardShape(theme),
           child: Padding(
             padding: const EdgeInsets.all(LokaSpacing.md),
             child: Column(
@@ -27,22 +46,31 @@ class WfcTelemetrySection extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.wifi_rounded,
-                      color: theme.colorScheme.primary,
-                      size: 20,
+                    Expanded(
+                      child: Text(
+                        'Performa Wi-Fi Terukur',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Performa Wi-Fi Terukur',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const Spacer(),
-                    WfcMetricPill(
-                      icon: Icons.speed_rounded,
-                      label: _wifiVerdict(cafe.avgWifiDownMbps),
-                      tone: wifiTone(cafe.avgWifiDownMbps),
-                      compact: true,
+                    const SizedBox(width: LokaSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: verdictBg,
+                        borderRadius: BorderRadius.circular(LokaRadii.pill),
+                      ),
+                      child: Text(
+                        _wifiVerdict(cafe.avgWifiDownMbps),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: verdictFg,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -50,32 +78,59 @@ class WfcTelemetrySection extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _SpeedStatColumn(
+                      child: _SpeedStatBox(
                         label: 'Rata-rata Unduh',
                         value: formatMbps(cafe.avgWifiDownMbps),
-                        icon: Icons.arrow_downward_rounded,
-                        accent: semantic.good,
                       ),
                     ),
-                    Container(
-                      width: 1,
-                      height: 44,
-                      color: theme.colorScheme.outlineVariant,
-                    ),
+                    const SizedBox(width: LokaSpacing.sm),
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: LokaSpacing.md),
-                        child: _SpeedStatColumn(
-                          label: 'Rata-rata Unggah',
-                          value: formatMbps(cafe.avgWifiUpMbps),
-                          icon: Icons.arrow_upward_rounded,
-                          accent: theme.colorScheme.primary,
-                        ),
+                      child: _SpeedStatBox(
+                        label: 'Rata-rata Unggah',
+                        value: formatMbps(cafe.avgWifiUpMbps),
                       ),
                     ),
                   ],
                 ),
-                if (cafe.wifiStabilityNote != null) ...[
+                if (cafe.latestIspName != null) ...[
+                  const SizedBox(height: LokaSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(
+                        alpha: 0.65,
+                      ),
+                      borderRadius: BorderRadius.circular(LokaRadii.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.router_outlined,
+                          size: 14,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Provider: ${cafe.latestIspName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (cafe.wifiStabilityNote != null &&
+                    cafe.wifiStabilityNote!.trim().isNotEmpty) ...[
                   const SizedBox(height: LokaSpacing.sm),
                   Text(
                     cafe.wifiStabilityNote!,
@@ -88,65 +143,37 @@ class WfcTelemetrySection extends StatelessWidget {
         ),
         const SizedBox(height: LokaSpacing.sm),
 
-        // 2. Outlets & Noise Objective Row
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(LokaSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Colokan Listrik', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: LokaSpacing.xs),
-                      WfcMetricPill(
-                        icon: Icons.power_rounded,
-                        label: cafe.outletAvailability.label,
-                        tone: outletTone(cafe.outletAvailability),
-                      ),
-                      const SizedBox(height: LokaSpacing.xs),
-                      Text(
-                        cafe.outletNotes ?? cafe.outletAvailability.description,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
+        // 2. Outlets & Noise Objective 2-Column Equal-Height Grid
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _MetricInfoCard(
+                  title: 'Colokan Listrik',
+                  pillLabel: cafe.outletAvailability.label,
+                  tone: outletTone(cafe.outletAvailability),
+                  description:
+                      cafe.outletNotes ?? cafe.outletAvailability.description,
                 ),
               ),
-            ),
-            const SizedBox(width: LokaSpacing.sm),
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(LokaSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Kebisingan', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: LokaSpacing.xs),
-                      WfcMetricPill(
-                        icon: Icons.graphic_eq_rounded,
-                        label: cafe.noiseLevel.label,
-                        tone: noiseTone(cafe.noiseLevel),
-                      ),
-                      const SizedBox(height: LokaSpacing.xs),
-                      Text(
-                        cafe.noiseNotes ?? cafe.noiseLevel.description,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
+              const SizedBox(width: LokaSpacing.sm),
+              Expanded(
+                child: _MetricInfoCard(
+                  title: 'Kebisingan',
+                  pillLabel: cafe.noiseLevel.label,
+                  tone: noiseTone(cafe.noiseLevel),
+                  description: cafe.noiseNotes ?? cafe.noiseLevel.description,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: LokaSpacing.sm),
 
         // 3. Dedicated Musholla & Facilities Card
         Card(
+          shape: _cardShape(theme),
           child: Padding(
             padding: const EdgeInsets.all(LokaSpacing.md),
             child: Column(
@@ -154,7 +181,9 @@ class WfcTelemetrySection extends StatelessWidget {
               children: [
                 Text(
                   'Fasilitas Pendukung WFC',
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: LokaSpacing.sm),
                 // Highlighted Musholla Status Box
@@ -165,7 +194,10 @@ class WfcTelemetrySection extends StatelessWidget {
                     color: cafe.hasMusholla
                         ? semantic.goodContainer
                         : theme.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(LokaRadii.md),
+                    borderRadius: BorderRadius.circular(14),
+                    border: cafe.hasMusholla
+                        ? null
+                        : Border.all(color: theme.colorScheme.outlineVariant),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,9 +222,12 @@ class WfcTelemetrySection extends StatelessWidget {
                                 color: cafe.hasMusholla
                                     ? semantic.good
                                     : theme.colorScheme.onSurface,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (cafe.hasMusholla && cafe.mushollaNotes != null)
+                            if (cafe.hasMusholla &&
+                                cafe.mushollaNotes != null &&
+                                cafe.mushollaNotes!.trim().isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
@@ -254,35 +289,71 @@ class WfcTelemetrySection extends StatelessWidget {
 
         // 4. Price & Operating Hours Card
         Card(
+          shape: _cardShape(theme),
           child: Padding(
             padding: const EdgeInsets.all(LokaSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.payments_outlined, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Menu termurah mulai ${formatIdr(cafe.minMenuPriceIdr)}',
-                      style: theme.textTheme.titleSmall,
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.payments_outlined,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: LokaSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Menu termurah mulai ${formatIdr(cafe.minMenuPriceIdr)}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (cafe.recommendedMenu != null &&
+                              cafe.recommendedMenu!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Rekomendasi hemat: ${cafe.recommendedMenu}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                if (cafe.recommendedMenu != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Rekomendasi hemat: ${cafe.recommendedMenu}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
                 const SizedBox(height: LokaSpacing.sm),
-                const Divider(),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
                 const SizedBox(height: LokaSpacing.sm),
                 Row(
                   children: [
-                    const Icon(Icons.access_time_rounded, size: 18),
-                    const SizedBox(width: 8),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.access_time_rounded,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: LokaSpacing.sm),
                     Expanded(
                       child: Text(
                         formatOperatingHours(
@@ -290,7 +361,9 @@ class WfcTelemetrySection extends StatelessWidget {
                           closeTime: cafe.closeTime,
                           is24Hours: cafe.is24Hours,
                         ),
-                        style: theme.textTheme.titleSmall,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     if (cafe.isLateNight || cafe.is24Hours)
@@ -318,40 +391,106 @@ class WfcTelemetrySection extends StatelessWidget {
   }
 }
 
-class _SpeedStatColumn extends StatelessWidget {
-  const _SpeedStatColumn({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.accent,
-  });
+class _SpeedStatBox extends StatelessWidget {
+  const _SpeedStatBox({required this.label, required this.value});
 
   final String label;
   final String value;
-  final IconData icon;
-  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricInfoCard extends StatelessWidget {
+  const _MetricInfoCard({
+    required this.title,
+    required this.pillLabel,
+    required this.tone,
+    required this.description,
+  });
+
+  final String title;
+  final String pillLabel;
+  final MetricTone tone;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.lokaColors;
+
+    final (Color fg, Color bg) = switch (tone) {
+      MetricTone.good => (semantic.good, semantic.goodContainer),
+      MetricTone.moderate => (semantic.moderate, semantic.moderateContainer),
+      MetricTone.poor => (semantic.poor, semantic.poorContainer),
+      MetricTone.neutral => (
+        theme.colorScheme.onSurfaceVariant,
+        theme.colorScheme.surfaceContainer,
+      ),
+    };
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(LokaSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 14, color: accent),
-            const SizedBox(width: 4),
-            Text(label, style: theme.textTheme.bodySmall),
+            Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(LokaRadii.pill),
+              ),
+              child: Text(
+                pillLabel,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              description,
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
+            ),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -371,16 +510,16 @@ class _FacilityBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
         color: available
-            ? theme.colorScheme.surfaceContainerLow
-            : Colors.transparent,
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
+            : theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(LokaRadii.sm),
         border: Border.all(
           color: available
-              ? theme.colorScheme.outlineVariant
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ? theme.colorScheme.primary.withValues(alpha: 0.25)
+              : theme.colorScheme.outlineVariant.withValues(alpha: 0.65),
         ),
       ),
       child: Row(
@@ -390,16 +529,17 @@ class _FacilityBadge extends StatelessWidget {
             icon,
             size: 15,
             color: available
-                ? theme.colorScheme.onSurface
-                : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
           Text(
             label,
             style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: available ? FontWeight.w600 : FontWeight.w500,
               color: available
                   ? theme.colorScheme.onSurface
-                  : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+                  : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
               decoration: available ? null : TextDecoration.lineThrough,
             ),
           ),

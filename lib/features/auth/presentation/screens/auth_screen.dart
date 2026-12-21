@@ -147,7 +147,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final user = ref.watch(currentUserProvider);
 
     final content = ListView(
-      padding: const EdgeInsets.all(LokaSpacing.md),
+      padding: EdgeInsets.fromLTRB(
+        LokaSpacing.md,
+        LokaSpacing.md,
+        LokaSpacing.md,
+        widget.showAppBar
+            ? LokaSpacing.md
+            : MediaQuery.paddingOf(context).bottom + LokaSpacing.xl,
+      ),
       children: [
           if (user != null) ...[
             Card(

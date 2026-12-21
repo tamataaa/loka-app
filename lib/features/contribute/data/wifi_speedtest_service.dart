@@ -19,6 +19,8 @@ class SpeedtestProgress {
     required this.stage,
     required this.progress,
     this.pingMs,
+    this.downloadPingMs,
+    this.uploadPingMs,
     this.downloadMbps,
     this.uploadMbps,
     this.liveMbps,
@@ -28,6 +30,8 @@ class SpeedtestProgress {
   final SpeedtestStage stage;
   final double progress;
   final int? pingMs;
+  final int? downloadPingMs;
+  final int? uploadPingMs;
   final double? downloadMbps;
   final double? uploadMbps;
   final double? liveMbps;
@@ -45,12 +49,16 @@ class SpeedtestResult {
     required this.downloadMbps,
     required this.uploadMbps,
     required this.pingMs,
+    this.downloadPingMs,
+    this.uploadPingMs,
     required this.measuredAt,
   });
 
   final double downloadMbps;
   final double uploadMbps;
   final int pingMs;
+  final int? downloadPingMs;
+  final int? uploadPingMs;
   final DateTime measuredAt;
 }
 
@@ -90,6 +98,25 @@ class WifiSpeedtestService {
   void _checkCancelled(bool Function()? isCancelled) {
     if (isCancelled != null && isCancelled()) {
       throw const SpeedtestCancelledException();
+    }
+  }
+
+  Future<int?> _measureSinglePing(
+    http.Client client, {
+    required int nonce,
+  }) async {
+    try {
+      final sw = Stopwatch()..start();
+      final response = await client
+          .get(_cacheBust(_pingUri, nonce))
+          .timeout(const Duration(seconds: 5));
+      sw.stop();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+      return sw.elapsedMilliseconds.clamp(1, 9999);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -153,6 +180,14 @@ class WifiSpeedtestService {
           5000000;
 
       final dlStopwatch = Stopwatch()..start();
+      int? downloadPingMs;
+      final dlPingFuture = _measureSinglePing(
+        client,
+        nonce: DateTime.now().microsecondsSinceEpoch + 101,
+      ).then((value) {
+        downloadPingMs = value;
+        return value;
+      });
       var bytesReceived = 0;
       var lastEmitMs = 0;
 
@@ -186,6 +221,7 @@ class WifiSpeedtestService {
                 stage: SpeedtestStage.download,
                 progress: 0.15 + (0.50 * fraction),
                 pingMs: pingMs,
+                downloadPingMs: downloadPingMs,
                 liveMbps: _round1(liveMbps),
               ),
             );
@@ -209,6 +245,7 @@ class WifiSpeedtestService {
 
       await completer.future;
       dlStopwatch.stop();
+      downloadPingMs = await dlPingFuture;
 
       if (bytesReceived == 0) {
         throw Exception('Tidak ada data yang diterima saat uji unduh.');
@@ -229,27 +266,74 @@ class WifiSpeedtestService {
           stage: SpeedtestStage.upload,
           progress: 0.68,
           pingMs: pingMs,
+          downloadPingMs: downloadPingMs,
           downloadMbps: downloadMbps,
         ),
       );
 
-      final payload = Uint8List(uploadPayloadBytes);
-      final ulStopwatch = Stopwatch()..start();
-      final uploadResponse = await client
-          .post(
-            _cacheBust(_uploadUri, DateTime.now().microsecondsSinceEpoch),
-            headers: {'Content-Type': 'application/octet-stream'},
-            body: payload,
-          )
-          .timeout(const Duration(seconds: 10));
-      ulStopwatch.stop();
+      final chunkCount = uploadPayloadBytes >= 60000 ? 3 : 1;
+      final baseChunkSize = uploadPayloadBytes ~/ chunkCount;
+      var remainingBytes = uploadPayloadBytes;
+      var uploadedBytes = 0;
+      int? uploadPingMs;
 
-      if (uploadResponse.statusCode < 200 ||
-          uploadResponse.statusCode >= 300) {
-        throw Exception(
-          'Server upload merespons HTTP ${uploadResponse.statusCode}.',
+      final ulStopwatch = Stopwatch()..start();
+      final ulPingFuture = _measureSinglePing(
+        client,
+        nonce: DateTime.now().microsecondsSinceEpoch + 202,
+      ).then((value) {
+        uploadPingMs = value;
+        return value;
+      });
+
+      for (var i = 0; i < chunkCount; i++) {
+        _checkCancelled(isCancelled);
+        final chunkSize = i == chunkCount - 1 ? remainingBytes : baseChunkSize;
+        remainingBytes -= chunkSize;
+        final payload = Uint8List(chunkSize);
+        final uploadResponse = await client
+            .post(
+              _cacheBust(_uploadUri, DateTime.now().microsecondsSinceEpoch + i),
+              headers: {'Content-Type': 'application/octet-stream'},
+              body: payload,
+            )
+            .timeout(const Duration(seconds: 10));
+
+        if (uploadResponse.statusCode < 200 ||
+            uploadResponse.statusCode >= 300) {
+          throw Exception(
+            'Server upload merespons HTTP ${uploadResponse.statusCode}.',
+          );
+        }
+
+        _checkCancelled(isCancelled);
+        uploadedBytes += chunkSize;
+        final ulSoFarSec = (ulStopwatch.elapsedMicroseconds / 1000000.0).clamp(
+          0.001,
+          60.0,
+        );
+        final liveUploadMbps = _round1(
+          (uploadedBytes * 8.0) / (ulSoFarSec * 1000000.0),
+        );
+        final fraction = uploadPayloadBytes > 0
+            ? (uploadedBytes / uploadPayloadBytes).clamp(0.0, 1.0)
+            : 1.0;
+
+        onProgress(
+          SpeedtestProgress(
+            stage: SpeedtestStage.upload,
+            progress: 0.68 + (0.27 * fraction),
+            pingMs: pingMs,
+            downloadPingMs: downloadPingMs,
+            uploadPingMs: uploadPingMs,
+            downloadMbps: downloadMbps,
+            liveMbps: liveUploadMbps,
+          ),
         );
       }
+
+      ulStopwatch.stop();
+      uploadPingMs = await ulPingFuture;
 
       _checkCancelled(isCancelled);
       final ulElapsedSec = (ulStopwatch.elapsedMicroseconds / 1000000.0).clamp(
@@ -265,6 +349,8 @@ class WifiSpeedtestService {
         downloadMbps: downloadMbps,
         uploadMbps: uploadMbps,
         pingMs: pingMs,
+        downloadPingMs: downloadPingMs,
+        uploadPingMs: uploadPingMs,
         measuredAt: DateTime.now(),
       );
 
@@ -273,6 +359,8 @@ class WifiSpeedtestService {
           stage: SpeedtestStage.done,
           progress: 1.0,
           pingMs: result.pingMs,
+          downloadPingMs: result.downloadPingMs,
+          uploadPingMs: result.uploadPingMs,
           downloadMbps: result.downloadMbps,
           uploadMbps: result.uploadMbps,
         ),

@@ -17,9 +17,11 @@ import 'package:loka/features/collections/presentation/providers/collections_pro
 import 'package:loka/features/collections/presentation/screens/collections_screen.dart';
 import 'package:loka/features/contribute/data/cafe_report_repository.dart';
 import 'package:loka/features/contribute/data/cafe_review_repository.dart';
+import 'package:loka/features/contribute/data/network_info_service.dart';
 import 'package:loka/features/contribute/data/wifi_speedtest_service.dart';
 import 'package:loka/features/contribute/presentation/screens/contribute_screen.dart';
 import 'package:loka/features/contribute/presentation/screens/speedtest_screen.dart';
+import 'package:loka/features/contribute/presentation/widgets/loka_speed_gauge.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
 import 'package:loka/features/explore/presentation/providers/location_provider.dart';
 import 'package:loka/features/explore/presentation/providers/wfc_filter_provider.dart';
@@ -85,7 +87,12 @@ void main() {
     'Explore screen loads Semarang spots, filters Musholla, and opens detail',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        const ProviderScope(child: LokaApp(enableNetworkTiles: false)),
+        const ProviderScope(
+          child: LokaApp(
+            enableNetworkTiles: false,
+            initialLocation: '/explore',
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -189,7 +196,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       const ProviderScope(
-        child: LokaApp(enableNetworkTiles: false),
+        child: LokaApp(
+          enableNetworkTiles: false,
+          initialLocation: '/explore',
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -232,6 +242,10 @@ void main() {
           wifiSpeedtestServiceProvider.overrideWithValue(
             _FakeWifiSpeedtestService(),
           ),
+          networkConnectionServiceProvider.overrideWithValue(
+            _FakeNetworkConnectionService(ConnectionKind.unknown),
+          ),
+          ispInfoServiceProvider.overrideWithValue(_FakeIspInfoService()),
         ],
         child: const MaterialApp(home: SpeedtestScreen()),
       ),
@@ -240,11 +254,20 @@ void main() {
 
     // Profile card is separated from SpeedtestScreen
     expect(find.text('Budi Tester'), findsNothing);
+    // Ensure zero simulation labels are rendered
+    expect(find.text('SIMULASI'), findsNothing);
+    expect(find.textContaining('Simulasi'), findsNothing);
+    expect(find.byType(LokaSpeedGauge), findsOneWidget);
 
-    await tester.tap(find.text('Mulai Speedtest Otomatis'));
+    final startBtn = find.text('Mulai Speedtest Otomatis');
+    await tester.ensureVisible(startBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(startBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Terisi otomatis dari Speedtest'), findsOneWidget);
+    expect(find.text('SIMULASI'), findsNothing);
+    expect(find.textContaining('Simulasi'), findsNothing);
     expect(find.text('88.4'), findsOneWidget);
     expect(find.text('42.7'), findsOneWidget);
 
@@ -471,8 +494,36 @@ void main() {
     'Navigation bar shows 5 separated tabs in order',
     (WidgetTester tester) async {
       await tester.pumpWidget(
+        const ProviderScope(
+          child: LokaApp(
+            enableNetworkTiles: false,
+            initialLocation: '/explore',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Jelajah'), findsOneWidget);
+      expect(find.text('Speedtest'), findsOneWidget);
+      expect(find.text('Koleksi'), findsOneWidget);
+      expect(find.text('Kontribusi'), findsOneWidget);
+      expect(find.text('Profil'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SplashScreen renders branding and navigates to Explore on button tap',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
         const ProviderScope(child: LokaApp(enableNetworkTiles: false)),
       );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Temukan spot. Kerja nyaman.'), findsOneWidget);
+      expect(find.text('KAFE & WFC DI SEMARANG'), findsOneWidget);
+      expect(find.text('Mulai Jelajah'), findsOneWidget);
+
+      await tester.tap(find.text('Mulai Jelajah'));
       await tester.pumpAndSettle();
 
       expect(find.text('Jelajah'), findsOneWidget);
@@ -689,4 +740,201 @@ void main() {
       expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'SpeedtestScreen warns on mobile data and only submits ispName on Wi-Fi',
+    (WidgetTester tester) async {
+      final mockAuth = MockAuthRepository(
+        initialUser: const LokaUser(
+          id: 'u-1',
+          email: 'tester@loka.id',
+          displayName: 'Budi Tester',
+        ),
+      );
+      addTearDown(mockAuth.dispose);
+
+      // 1. Mobile Data: amber warning shown, ispName NOT saved on submit.
+      final mobileReports = MockCafeReportRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('speedtest-mobile'),
+          overrides: [
+            authRepositoryProvider.overrideWithValue(mockAuth),
+            cafeReportRepositoryProvider.overrideWithValue(mobileReports),
+            wifiSpeedtestServiceProvider.overrideWithValue(
+              _FakeWifiSpeedtestService(),
+            ),
+            networkConnectionServiceProvider.overrideWithValue(
+              _FakeNetworkConnectionService(ConnectionKind.mobile),
+            ),
+            ispInfoServiceProvider.overrideWithValue(_FakeIspInfoService()),
+          ],
+          child: const MaterialApp(home: SpeedtestScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Kamu sedang memakai Data Seluler. Sambungkan ke Wi-Fi kafe dulu agar data akurat.',
+        ),
+        findsOneWidget,
+      );
+
+      final mobileStart = find.text('Mulai Speedtest Otomatis');
+      await tester.ensureVisible(mobileStart);
+      await tester.pumpAndSettle();
+      await tester.tap(mobileStart);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Biznet Networks · Semarang'), findsOneWidget);
+      expect(
+        find.text(
+          'Diukur via Data Seluler · pastikan angka sesuai Wi-Fi kafe',
+        ),
+        findsOneWidget,
+      );
+
+      final mobileSubmit = find.widgetWithText(
+        FilledButton,
+        'Kirim Laporan Kondisi',
+      );
+      await tester.ensureVisible(mobileSubmit);
+      await tester.pumpAndSettle();
+      await tester.tap(mobileSubmit);
+      await tester.pumpAndSettle();
+
+      expect(mobileReports.submittedReports.length, 1);
+      expect(mobileReports.submittedReports.single.input.ispName, isNull);
+
+      // 2. Wi-Fi: no warning banner, ispName IS saved on submit.
+      final wifiReports = MockCafeReportRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('speedtest-wifi'),
+          overrides: [
+            authRepositoryProvider.overrideWithValue(mockAuth),
+            cafeReportRepositoryProvider.overrideWithValue(wifiReports),
+            wifiSpeedtestServiceProvider.overrideWithValue(
+              _FakeWifiSpeedtestService(),
+            ),
+            networkConnectionServiceProvider.overrideWithValue(
+              _FakeNetworkConnectionService(ConnectionKind.wifi),
+            ),
+            ispInfoServiceProvider.overrideWithValue(_FakeIspInfoService()),
+          ],
+          child: const MaterialApp(home: SpeedtestScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Kamu sedang memakai Data Seluler. Sambungkan ke Wi-Fi kafe dulu agar data akurat.',
+        ),
+        findsNothing,
+      );
+      expect(find.text('Wi-Fi'), findsOneWidget);
+
+      final wifiStart = find.text('Mulai Speedtest Otomatis');
+      await tester.ensureVisible(wifiStart);
+      await tester.pumpAndSettle();
+      await tester.tap(wifiStart);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Biznet Networks · Semarang'), findsOneWidget);
+      expect(find.text('Terisi otomatis dari Speedtest'), findsOneWidget);
+
+      final wifiSubmit = find.widgetWithText(
+        FilledButton,
+        'Kirim Laporan Kondisi',
+      );
+      await tester.ensureVisible(wifiSubmit);
+      await tester.pumpAndSettle();
+      await tester.tap(wifiSubmit);
+      await tester.pumpAndSettle();
+
+      expect(wifiReports.submittedReports.length, 1);
+      expect(
+        wifiReports.submittedReports.single.input.ispName,
+        'Biznet Networks',
+      );
+
+      // 3. CafeDetailScreen shows latest ISP provider badge.
+      final cafeWithIsp = CafeSpot(
+        id: '11111111-1111-4111-8111-000000000099',
+        name: 'Kafe Provider Test',
+        slug: 'kafe-provider-test',
+        tagline: 'Nyaman WFC',
+        address: 'Jl. Pemuda No. 1',
+        district: 'Semarang Tengah',
+        city: 'Semarang',
+        latitude: -6.98,
+        longitude: 110.42,
+        distanceMeters: 250,
+        avgWifiDownMbps: 88.4,
+        avgWifiUpMbps: 42.7,
+        outletAvailability: OutletAvailability.abundant,
+        noiseLevel: NoiseLevel.quiet,
+        minMenuPriceIdr: 20000,
+        openTime: '08:00',
+        closeTime: '22:00',
+        is24Hours: false,
+        isLateNight: false,
+        hasMusholla: true,
+        hasMeetingRoom: false,
+        hasIndoorAc: true,
+        hasOutdoorArea: false,
+        hasParkingMotor: true,
+        hasParkingCar: false,
+        coverPhotoUrl: '',
+        verifiedCount: 1,
+        recentReports: [
+          CafeReport(
+            id: 'r-isp',
+            reporterName: 'Budi Tester',
+            createdAt: DateTime(2026, 12, 22),
+            wifiDownMbps: 88.4,
+            wifiUpMbps: 42.7,
+            ispName: 'Biznet Networks',
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('detail-isp'),
+          child: MaterialApp(
+            home: CafeDetailScreen(
+              cafeId: cafeWithIsp.id,
+              initialCafe: cafeWithIsp,
+              enableNetworkTiles: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Provider: Biznet Networks'), findsOneWidget);
+    },
+  );
+}
+
+class _FakeNetworkConnectionService implements NetworkConnectionService {
+  _FakeNetworkConnectionService(this.kind);
+
+  final ConnectionKind kind;
+
+  @override
+  Future<ConnectionKind> checkConnection() async => kind;
+
+  @override
+  Stream<ConnectionKind> watchConnection() =>
+      const Stream<ConnectionKind>.empty();
+}
+
+class _FakeIspInfoService extends IspInfoService {
+  @override
+  Future<NetworkIspInfo?> fetchIspInfo() async =>
+      const NetworkIspInfo(ispName: 'Biznet Networks', city: 'Semarang');
 }

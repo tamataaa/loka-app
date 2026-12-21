@@ -10,6 +10,7 @@ Future<CafeSpot?> showCafePickerSheet(
 }) {
   return showModalBottomSheet<CafeSpot>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) => _CafePickerSheet(
