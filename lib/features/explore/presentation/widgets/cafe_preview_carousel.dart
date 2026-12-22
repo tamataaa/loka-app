@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
 import 'package:loka/core/utils/formatters.dart';
+import 'package:loka/core/widgets/cafe_photo_view.dart';
 import 'package:loka/core/widgets/wfc_metric_pill.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
 
@@ -107,14 +108,12 @@ class CafeSummaryCard extends StatelessWidget {
                       child: SizedBox(
                         width: 62,
                         height: 62,
-                        child: cafe.coverPhotoUrl.trim().isNotEmpty
-                            ? Image.network(
-                                cafe.coverPhotoUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    _CardThumbPlaceholder(theme: theme),
-                              )
-                            : _CardThumbPlaceholder(theme: theme),
+                        child: CafePhotoView(
+                          photoUrl: cafe.coverPhotoUrl,
+                          cafeSlug: cafe.slug,
+                          cafeName: cafe.name,
+                          placeholder: _CardThumbPlaceholder(theme: theme),
+                        ),
                       ),
                     ),
                     const SizedBox(width: LokaSpacing.sm),

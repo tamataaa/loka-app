@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
 import 'package:loka/core/utils/formatters.dart';
+import 'package:loka/core/widgets/cafe_photo_view.dart';
 import 'package:loka/core/widgets/skeleton_loader.dart';
 import 'package:loka/features/collections/domain/spot_collection.dart';
 import 'package:loka/features/collections/presentation/providers/collections_provider.dart';
@@ -159,7 +160,6 @@ class CollectionDetailScreen extends ConsumerWidget {
                     const SizedBox(height: LokaSpacing.sm),
                 itemBuilder: (context, index) {
                   final cafe = savedCafes[index];
-                  final hasPhoto = cafe.coverPhotoUrl.trim().isNotEmpty;
                   return Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -176,14 +176,14 @@ class CollectionDetailScreen extends ConsumerWidget {
                               child: SizedBox(
                                 width: 64,
                                 height: 64,
-                                child: hasPhoto
-                                    ? Image.network(
-                                        cafe.coverPhotoUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) =>
-                                            _CafeThumbPlaceholder(theme: theme),
-                                      )
-                                    : _CafeThumbPlaceholder(theme: theme),
+                                child: CafePhotoView(
+                                  photoUrl: cafe.coverPhotoUrl,
+                                  cafeSlug: cafe.slug,
+                                  cafeName: cafe.name,
+                                  placeholder: _CafeThumbPlaceholder(
+                                    theme: theme,
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(width: LokaSpacing.sm),

@@ -44,3 +44,4 @@ flutter:
     - .env
     - assets/icons/
     - assets/images/
+    - assets/images/cafes/

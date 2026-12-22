@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
+import 'package:loka/core/utils/cafe_photo_resolver.dart';
 import 'package:loka/core/utils/formatters.dart';
+import 'package:loka/core/widgets/cafe_photo_view.dart';
 import 'package:loka/core/widgets/wfc_metric_pill.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
 
@@ -23,7 +25,7 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
     final validPhotos = widget.cafe.photos
         .where((p) => p.url.trim().isNotEmpty)
         .toList();
-    final allPhotos = validPhotos.isNotEmpty
+    final remotePhotos = validPhotos.isNotEmpty
         ? validPhotos
         : (widget.cafe.coverPhotoUrl.trim().isNotEmpty
               ? [
@@ -32,6 +34,21 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
                     url: widget.cafe.coverPhotoUrl,
                     category: PhotoCategory.workspace,
                     caption: widget.cafe.tagline,
+                  ),
+                ]
+              : const <CafePhoto>[]);
+    final localAssetPath = widget.cafe.localAssetPhotoPath;
+    final allPhotos = remotePhotos.isNotEmpty
+        ? remotePhotos
+        : (localAssetPath != null
+              ? [
+                  CafePhoto(
+                    id: 'local-cover',
+                    url: '',
+                    category: PhotoCategory.ambience,
+                    caption: widget.cafe.tagline.trim().isNotEmpty
+                        ? widget.cafe.tagline
+                        : null,
                   ),
                 ]
               : const <CafePhoto>[]);
@@ -138,7 +155,12 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
           child: SizedBox(
             height: 188,
             child: visiblePhotos.length == 1
-                ? _PhotoTile(photo: visiblePhotos.first, theme: theme)
+                ? _PhotoTile(
+                    photo: visiblePhotos.first,
+                    cafeSlug: widget.cafe.slug,
+                    cafeName: widget.cafe.name,
+                    theme: theme,
+                  )
                 : ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.all(8),
@@ -152,6 +174,8 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
                           borderRadius: BorderRadius.circular(14),
                           child: _PhotoTile(
                             photo: visiblePhotos[index],
+                            cafeSlug: widget.cafe.slug,
+                            cafeName: widget.cafe.name,
                             theme: theme,
                           ),
                         ),
@@ -166,9 +190,16 @@ class _WorkspaceGalleryState extends State<WorkspaceGallery> {
 }
 
 class _PhotoTile extends StatelessWidget {
-  const _PhotoTile({required this.photo, required this.theme});
+  const _PhotoTile({
+    required this.photo,
+    required this.cafeSlug,
+    required this.cafeName,
+    required this.theme,
+  });
 
   final CafePhoto photo;
+  final String cafeSlug;
+  final String cafeName;
   final ThemeData theme;
 
   @override
@@ -176,10 +207,11 @@ class _PhotoTile extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.network(
-          photo.url,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
+        CafePhotoView(
+          photoUrl: photo.url,
+          cafeSlug: cafeSlug,
+          cafeName: cafeName,
+          placeholder: Container(
             color: theme.colorScheme.surfaceContainer,
             child: Icon(
               Icons.photo_outlined,
