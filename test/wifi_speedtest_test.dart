@@ -12,15 +12,28 @@ class _FakeSpeedtestHttpClient extends http.BaseClient {
   _FakeSpeedtestHttpClient({
     required this.downloadChunkSize,
     required this.downloadChunkCount,
+    this.failUpload = false,
+    this.failPrimaryDownload = false,
+    this.stalledPrimaryDownload = false,
   });
 
   final int downloadChunkSize;
   final int downloadChunkCount;
-  final Duration chunkDelay = const Duration(milliseconds: 25);
-  final Duration uploadDelay = const Duration(milliseconds: 30);
+  final bool failUpload;
+  final bool failPrimaryDownload;
+  final bool stalledPrimaryDownload;
+  final Duration chunkDelay = const Duration(milliseconds: 20);
+  final Duration uploadDelay = const Duration(milliseconds: 25);
+
+  int pingCount = 0;
+  int downloadRequestCount = 0;
+  int fallbackDownloadCount = 0;
+  int uploadRequestCount = 0;
+  final List<Map<String, String>> capturedHeaders = [];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    capturedHeaders.add(Map<String, String>.from(request.headers));
     final path = request.url.path;
 
     if (request.method == 'GET' && path.contains('__down')) {
@@ -28,12 +41,26 @@ class _FakeSpeedtestHttpClient extends http.BaseClient {
         request.url.queryParameters['bytes'] ?? '0',
       );
       if (bytesParam == 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
+        pingCount++;
+        await Future<void>.delayed(const Duration(milliseconds: 8));
         return http.StreamedResponse(
           const Stream<List<int>>.empty(),
           200,
           contentLength: 0,
         );
+      }
+
+      downloadRequestCount++;
+      if (failPrimaryDownload) {
+        return http.StreamedResponse(
+          const Stream<List<int>>.empty(),
+          403,
+        );
+      }
+      if (stalledPrimaryDownload) {
+        // Never yields bytes — simulates silent drop until firstByteTimeout.
+        final stalled = StreamController<List<int>>();
+        return http.StreamedResponse(stalled.stream, 200);
       }
 
       final controller = StreamController<List<int>>();
@@ -54,9 +81,37 @@ class _FakeSpeedtestHttpClient extends http.BaseClient {
       );
     }
 
+    if (request.method == 'GET' &&
+        (path.contains('10Mb.dat') || path.contains('100MB.bin'))) {
+      fallbackDownloadCount++;
+      final controller = StreamController<List<int>>();
+      unawaited(() async {
+        final chunk = Uint8List(downloadChunkSize);
+        for (var i = 0; i < downloadChunkCount; i++) {
+          if (controller.isClosed) break;
+          controller.add(chunk);
+          await Future<void>.delayed(chunkDelay);
+        }
+        if (!controller.isClosed) await controller.close();
+      }());
+
+      return http.StreamedResponse(
+        controller.stream,
+        200,
+        contentLength: downloadChunkSize * downloadChunkCount,
+      );
+    }
+
     if (request.method == 'POST' && path.contains('__up')) {
+      uploadRequestCount++;
       await request.finalize().toBytes();
       await Future<void>.delayed(uploadDelay);
+      if (failUpload) {
+        return http.StreamedResponse(
+          const Stream<List<int>>.empty(),
+          500,
+        );
+      }
       return http.StreamedResponse(
         const Stream<List<int>>.empty(),
         200,
@@ -68,25 +123,43 @@ class _FakeSpeedtestHttpClient extends http.BaseClient {
 }
 
 void main() {
-  test('WifiSpeedtestService emits ping, download, upload, and done stages', () async {
+  test('WifiSpeedtestService drops first ping sample and computes median', () {
+    expect(WifiSpeedtestService.computeSteadyPingMs([180, 22, 19, 25, 21]), 22);
+    expect(WifiSpeedtestService.computeSteadyPingMs([95, 12, 16]), 14);
+    expect(WifiSpeedtestService.computeSteadyPingMs([40]), 40);
+  });
+
+  test('WifiSpeedtestService runs multi-stream ping, download, and upload', () async {
     final client = _FakeSpeedtestHttpClient(
       downloadChunkSize: 125000,
-      downloadChunkCount: 4,
+      downloadChunkCount: 8,
     );
     final service = WifiSpeedtestService(
       client: client,
-      uploadPayloadBytes: 250000,
+      uploadChunkBytes: 64000,
+      downloadDuration: const Duration(milliseconds: 300),
+      uploadDuration: const Duration(milliseconds: 250),
+      warmupDuration: const Duration(milliseconds: 80),
+      updateInterval: const Duration(milliseconds: 50),
     );
 
     final stages = <SpeedtestStage>[];
+    final liveSamples = <double>[];
     final result = await service.run(
-      onProgress: (p) => stages.add(p.stage),
+      onProgress: (p) {
+        stages.add(p.stage);
+        if (p.liveMbps != null) liveSamples.add(p.liveMbps!);
+      },
     );
 
     expect(stages, contains(SpeedtestStage.ping));
     expect(stages, contains(SpeedtestStage.download));
     expect(stages, contains(SpeedtestStage.upload));
     expect(stages.last, SpeedtestStage.done);
+    expect(client.pingCount, greaterThanOrEqualTo(5));
+    expect(client.downloadRequestCount, greaterThanOrEqualTo(4));
+    expect(client.uploadRequestCount, greaterThanOrEqualTo(3));
+    expect(liveSamples, isNotEmpty);
     expect(result.pingMs, greaterThanOrEqualTo(1));
     expect(result.downloadPingMs, isNotNull);
     expect(result.downloadPingMs!, greaterThanOrEqualTo(1));
@@ -94,6 +167,77 @@ void main() {
     expect(result.uploadPingMs!, greaterThanOrEqualTo(1));
     expect(result.downloadMbps, greaterThan(0));
     expect(result.uploadMbps, greaterThan(0));
+  });
+
+  test('WifiSpeedtestService safely falls back when upload fails', () async {
+    final client = _FakeSpeedtestHttpClient(
+      downloadChunkSize: 100000,
+      downloadChunkCount: 6,
+      failUpload: true,
+    );
+    final service = WifiSpeedtestService(
+      client: client,
+      uploadChunkBytes: 64000,
+      downloadDuration: const Duration(milliseconds: 250),
+      uploadDuration: const Duration(milliseconds: 200),
+      warmupDuration: const Duration(milliseconds: 60),
+      updateInterval: const Duration(milliseconds: 50),
+    );
+
+    final result = await service.run(onProgress: (_) {});
+    expect(result.downloadMbps, greaterThan(0));
+    expect(result.uploadMbps, 0.0);
+  });
+
+  test('WifiSpeedtestService sends browser headers and falls back on HTTP 403', () async {
+    final client = _FakeSpeedtestHttpClient(
+      downloadChunkSize: 100000,
+      downloadChunkCount: 6,
+      failPrimaryDownload: true,
+    );
+    final service = WifiSpeedtestService(
+      client: client,
+      uploadChunkBytes: 64000,
+      downloadDuration: const Duration(milliseconds: 250),
+      uploadDuration: const Duration(milliseconds: 200),
+      warmupDuration: const Duration(milliseconds: 60),
+      firstByteTimeout: const Duration(milliseconds: 150),
+      updateInterval: const Duration(milliseconds: 50),
+    );
+
+    final result = await service.run(onProgress: (_) {});
+    expect(client.fallbackDownloadCount, greaterThanOrEqualTo(1));
+    expect(result.downloadMbps, greaterThan(0));
+    expect(
+      client.capturedHeaders.every(
+        (h) =>
+            (h['User-Agent'] ?? '').contains('Android 14') &&
+            h['Accept'] == '*/*' &&
+            h['Cache-Control'] == 'no-cache',
+      ),
+      isTrue,
+    );
+  });
+
+  test('WifiSpeedtestService falls back when primary sends 0 bytes', () async {
+    final client = _FakeSpeedtestHttpClient(
+      downloadChunkSize: 100000,
+      downloadChunkCount: 6,
+      stalledPrimaryDownload: true,
+    );
+    final service = WifiSpeedtestService(
+      client: client,
+      uploadChunkBytes: 64000,
+      downloadDuration: const Duration(milliseconds: 250),
+      uploadDuration: const Duration(milliseconds: 200),
+      warmupDuration: const Duration(milliseconds: 60),
+      firstByteTimeout: const Duration(milliseconds: 120),
+      updateInterval: const Duration(milliseconds: 50),
+    );
+
+    final result = await service.run(onProgress: (_) {});
+    expect(client.fallbackDownloadCount, greaterThanOrEqualTo(1));
+    expect(result.downloadMbps, greaterThan(0));
   });
 
   test('LokaSpeedGauge maps non-linear Mbps scale stops evenly', () {
@@ -149,7 +293,7 @@ void main() {
     );
     final service = WifiSpeedtestService(
       client: client,
-      uploadPayloadBytes: 10000,
+      uploadChunkBytes: 10000,
     );
 
     await expectLater(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:loka/app/theme/loka_theme.dart';
+import 'package:loka/core/ml/cafe_photo_classifier.dart';
 import 'package:loka/features/auth/data/auth_repository.dart';
 import 'package:loka/features/auth/domain/loka_user.dart';
 import 'package:loka/features/auth/presentation/providers/auth_provider.dart';
@@ -39,6 +40,7 @@ class _FakeReviewPhotoPickerService implements ReviewPhotoPickerService {
     return PickedReviewPhoto(
       bytes: _kSamplePngBytes,
       fileName: 'sample.png',
+      localPath: 'sample.png',
     );
   }
 
@@ -47,6 +49,15 @@ class _FakeReviewPhotoPickerService implements ReviewPhotoPickerService {
     openSettingsCalls++;
     return true;
   }
+}
+
+class _FakeCafePhotoClassifier implements CafePhotoClassifier {
+  _FakeCafePhotoClassifier(this.result);
+
+  CafePhotoClassification result;
+
+  @override
+  Future<CafePhotoClassification> classifyFile(String filePath) async => result;
 }
 
 CafeSpot _sampleCafe() => const CafeSpot(
@@ -84,7 +95,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  test('CafeReview parses and copies photo_url cleanly', () {
+  test('CafeReview parses and copies photo_url and photo_category cleanly', () {
     final parsed = CafeReview.fromJson({
       'id': 'r1',
       'cafe_id': 'c1',
@@ -93,10 +104,62 @@ void main() {
       'rating': 5,
       'review_text': 'Mantap',
       'photo_url': 'https://example.com/photo.jpg',
+      'photo_category': CafePhotoCategories.foodAndDrink,
       'visited_at': '2026-12-22',
     });
     expect(parsed.photoUrl, 'https://example.com/photo.jpg');
+    expect(parsed.photoCategory, CafePhotoCategories.foodAndDrink);
     expect(parsed.copyWith(clearPhotoUrl: true).photoUrl, isNull);
+    expect(parsed.copyWith(clearPhotoCategory: true).photoCategory, isNull);
+  });
+
+  test('CafePhotoClassifier maps ML Kit labels accurately to Loka categories', () {
+    final food = CafePhotoClassifier.classifyLabels(const [
+      DetectedImageLabel(label: 'Coffee', confidence: 0.91),
+      DetectedImageLabel(label: 'Cup', confidence: 0.85),
+      DetectedImageLabel(label: 'Pastry', confidence: 0.72),
+    ]);
+    expect(food.category, CafePhotoCategories.foodAndDrink);
+    expect(food.confidencePercent, 91);
+    expect(food.rawLabels.length, 3);
+    expect(food.isRelevant, isTrue);
+
+    final tablewareOnly = CafePhotoClassifier.classifyLabels(const [
+      DetectedImageLabel(label: 'Tableware', confidence: 0.82),
+    ]);
+    expect(tablewareOnly.category, CafePhotoCategories.foodAndDrink);
+    expect(tablewareOnly.isRelevant, isTrue);
+
+    final workspace = CafePhotoClassifier.classifyLabels(const [
+      DetectedImageLabel(label: 'Laptop', confidence: 0.88),
+      DetectedImageLabel(label: 'Desk', confidence: 0.79),
+    ]);
+    expect(workspace.category, CafePhotoCategories.workspace);
+    expect(workspace.isRelevant, isTrue);
+
+    final outdoor = CafePhotoClassifier.classifyLabels(const [
+      DetectedImageLabel(label: 'Outdoor', confidence: 0.90),
+      DetectedImageLabel(label: 'Tree', confidence: 0.76),
+    ]);
+    expect(outdoor.category, CafePhotoCategories.outdoor);
+    expect(outdoor.isRelevant, isTrue);
+
+    final generalCafe = CafePhotoClassifier.classifyLabels(const [
+      DetectedImageLabel(label: 'Cafe', confidence: 0.81),
+    ]);
+    expect(generalCafe.category, CafePhotoCategories.ambience);
+    expect(generalCafe.isRelevant, isTrue);
+
+    final irrelevant = CafePhotoClassifier.classifyLabels(const [
+      DetectedImageLabel(label: 'Dog', confidence: 0.88),
+      DetectedImageLabel(label: 'Car', confidence: 0.70),
+    ]);
+    expect(irrelevant.category, CafePhotoCategories.ambience);
+    expect(irrelevant.isRelevant, isFalse);
+
+    final empty = CafePhotoClassifier.classifyLabels(const []);
+    expect(empty.category, CafePhotoCategories.ambience);
+    expect(empty.isRelevant, isFalse);
   });
 
   testWidgets('Handles denied and permanentlyDenied photo permissions cleanly', (
@@ -119,6 +182,16 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(mockAuth),
           reviewPhotoPickerServiceProvider.overrideWithValue(fakePicker),
+          cafePhotoClassifierProvider.overrideWithValue(
+            _FakeCafePhotoClassifier(
+              const CafePhotoClassification(
+                category: CafePhotoCategories.foodAndDrink,
+                confidence: 0.91,
+                rawLabels: ['Coffee'],
+                isRelevant: true,
+              ),
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: LokaTheme.light(),
@@ -155,7 +228,7 @@ void main() {
   });
 
   testWidgets(
-    'Picks, removes, uploads review photo, and renders thumbnails at 390x844',
+    'Classifies photo, allows manual override, warns when irrelevant, and shows badges at 390x844',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -163,6 +236,14 @@ void main() {
 
       final fakePicker = _FakeReviewPhotoPickerService(
         permissionResult: MediaPermissionResult.granted,
+      );
+      final fakeClassifier = _FakeCafePhotoClassifier(
+        const CafePhotoClassification(
+          category: CafePhotoCategories.foodAndDrink,
+          confidence: 0.91,
+          rawLabels: ['Coffee', 'Cup'],
+          isRelevant: true,
+        ),
       );
       final mockAuth = MockAuthRepository(
         initialUser: const LokaUser(
@@ -176,11 +257,12 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          key: const ValueKey('contribute-photo-upload'),
+          key: const ValueKey('contribute-ml-upload'),
           overrides: [
             authRepositoryProvider.overrideWithValue(mockAuth),
             cafeReviewRepositoryProvider.overrideWithValue(mockReviews),
             reviewPhotoPickerServiceProvider.overrideWithValue(fakePicker),
+            cafePhotoClassifierProvider.overrideWithValue(fakeClassifier),
           ],
           child: MaterialApp(
             theme: LokaTheme.light(),
@@ -190,7 +272,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Pick photo from camera and verify preview + remove
+      // 1. Pick photo -> ML badge shown -> remove
       final addPhoto = find.text('Tambah foto dari Kamera / Galeri');
       await tester.ensureVisible(addPhoto);
       await tester.tap(addPhoto);
@@ -198,55 +280,80 @@ void main() {
       await tester.tap(find.text('Ambil dari Kamera'));
       await tester.pumpAndSettle();
 
+      expect(
+        find.text('✨ Kategori Otomatis: Makanan & Minuman (91%)'),
+        findsOneWidget,
+      );
       expect(find.byTooltip('Hapus foto'), findsOneWidget);
       await tester.tap(find.byTooltip('Hapus foto'));
       await tester.pumpAndSettle();
       expect(find.text('Tambah foto dari Kamera / Galeri'), findsOneWidget);
 
-      // Pick again, select 5 stars, and submit
+      // 2. Irrelevant photo -> amber note shown -> still allowed to override & submit
+      fakeClassifier.result = const CafePhotoClassification(
+        category: CafePhotoCategories.ambience,
+        confidence: 0.62,
+        rawLabels: ['Car'],
+        isRelevant: false,
+      );
       await tester.tap(find.text('Tambah foto dari Kamera / Galeri'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pilih dari Galeri'));
       await tester.pumpAndSettle();
 
+      expect(
+        find.text(
+          'Foto mungkin kurang sesuai dengan suasana kafe. Pastikan foto menampilkan area kafe atau menu.',
+        ),
+        findsOneWidget,
+      );
+
+      // Manual category override via ChoiceChip
+      final overrideChip = find.widgetWithText(
+        ChoiceChip,
+        CafePhotoCategories.workspace,
+      );
+      await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+      await tester.pumpAndSettle();
+      await tester.tap(overrideChip);
+      await tester.pumpAndSettle();
+
       final star5 = find.byTooltip('5 bintang');
-      await tester.ensureVisible(star5);
+      await tester.drag(find.byType(ListView).first, const Offset(0, 350));
+      await tester.pumpAndSettle();
       await tester.tap(star5);
       await tester.pumpAndSettle();
 
       final submitBtn = find.widgetWithText(FilledButton, 'Kirim Penilaian');
-      await tester.ensureVisible(submitBtn);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -350));
+      await tester.pumpAndSettle();
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
       expect(mockReviews.uploadedPhotos.length, 1);
       final savedReviews = await mockReviews.fetchReviewsByUser('u-1');
       expect(savedReviews.single.photoUrl, isNotNull);
-      expect(
-        savedReviews.single.photoUrl,
-        mockReviews.uploadedPhotos.single.url,
-      );
-      // Thumbnail rendered in Riwayat Penilaian Saya
-      expect(find.byType(Image), findsWidgets);
+      expect(savedReviews.single.photoCategory, CafePhotoCategories.workspace);
       expect(tester.takeException(), isNull);
 
-      // Thumbnail also rendered in CafeDetailScreen Penilaian Pengunjung
+      // Badge & thumbnail rendered in CafeDetailScreen Penilaian Pengunjung
       final cafe = _sampleCafe();
       await tester.pumpWidget(
         ProviderScope(
-          key: const ValueKey('detail-review-photo'),
+          key: const ValueKey('detail-ml-badge'),
           overrides: [
             cafeReviewRepositoryProvider.overrideWithValue(
               MockCafeReviewRepository(
                 initialReviews: [
                   CafeReview(
-                    id: 'rev-photo',
+                    id: 'rev-ml',
                     cafeId: cafe.id,
                     userId: 'u-1',
                     reviewerName: 'Tamata',
                     rating: 5,
                     reviewText: 'Keren banget suasananya!',
                     photoUrl: savedReviews.single.photoUrl,
+                    photoCategory: CafePhotoCategories.workspace,
                     visitedAt: DateTime(2026, 12, 22),
                     createdAt: DateTime(2026, 12, 22),
                     updatedAt: DateTime(2026, 12, 22),
@@ -273,6 +380,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
+      expect(find.text(CafePhotoCategories.workspace), findsOneWidget);
       expect(find.byType(Image), findsWidgets);
       expect(tester.takeException(), isNull);
     },

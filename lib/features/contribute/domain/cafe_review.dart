@@ -10,6 +10,7 @@ class CafeReview {
     required this.rating,
     this.reviewText,
     this.photoUrl,
+    this.photoCategory,
     required this.visitedAt,
     required this.createdAt,
     required this.updatedAt,
@@ -22,6 +23,7 @@ class CafeReview {
   final int rating;
   final String? reviewText;
   final String? photoUrl;
+  final String? photoCategory;
   final DateTime visitedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -36,6 +38,8 @@ class CafeReview {
     bool clearReviewText = false,
     String? photoUrl,
     bool clearPhotoUrl = false,
+    String? photoCategory,
+    bool clearPhotoCategory = false,
     DateTime? visitedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -48,6 +52,9 @@ class CafeReview {
       rating: rating ?? this.rating,
       reviewText: clearReviewText ? null : (reviewText ?? this.reviewText),
       photoUrl: clearPhotoUrl ? null : (photoUrl ?? this.photoUrl),
+      photoCategory: clearPhotoCategory
+          ? null
+          : (photoCategory ?? this.photoCategory),
       visitedAt: visitedAt ?? this.visitedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -61,6 +68,7 @@ class CafeReview {
     final updatedRaw = json['updated_at']?.toString();
     final rawText = json['review_text']?.toString().trim();
     final rawPhotoUrl = json['photo_url']?.toString().trim();
+    final rawPhotoCategory = json['photo_category']?.toString().trim();
 
     return CafeReview(
       id: (json['id'] ?? '').toString(),
@@ -73,6 +81,9 @@ class CafeReview {
       reviewText: (rawText != null && rawText.isNotEmpty) ? rawText : null,
       photoUrl: (rawPhotoUrl != null && rawPhotoUrl.isNotEmpty)
           ? rawPhotoUrl
+          : null,
+      photoCategory: (rawPhotoCategory != null && rawPhotoCategory.isNotEmpty)
+          ? rawPhotoCategory
           : null,
       visitedAt: DateTime.tryParse(visitedRaw ?? '') ?? now,
       createdAt: DateTime.tryParse(createdRaw ?? '') ?? now,

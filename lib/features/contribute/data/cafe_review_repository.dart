@@ -26,6 +26,7 @@ abstract class CafeReviewRepository {
     required int rating,
     String? reviewText,
     String? photoUrl,
+    String? photoCategory,
     DateTime? visitedAt,
   });
 
@@ -117,11 +118,13 @@ class SupabaseCafeReviewRepository implements CafeReviewRepository {
     required int rating,
     String? reviewText,
     String? photoUrl,
+    String? photoCategory,
     DateTime? visitedAt,
   }) async {
     await _authRepository.ensureProfileExists(user);
     final trimmedText = reviewText?.trim();
     final trimmedPhotoUrl = photoUrl?.trim();
+    final trimmedPhotoCategory = photoCategory?.trim();
     final visitDate = visitedAt ?? DateTime.now();
 
     final row = await _client
@@ -137,6 +140,11 @@ class SupabaseCafeReviewRepository implements CafeReviewRepository {
                 : null,
             'photo_url': (trimmedPhotoUrl != null && trimmedPhotoUrl.isNotEmpty)
                 ? trimmedPhotoUrl
+                : null,
+            'photo_category':
+                (trimmedPhotoCategory != null &&
+                    trimmedPhotoCategory.isNotEmpty)
+                ? trimmedPhotoCategory
                 : null,
             'visited_at': _formatDateOnly(visitDate),
           },
@@ -202,6 +210,7 @@ class MockCafeReviewRepository implements CafeReviewRepository {
     required int rating,
     String? reviewText,
     String? photoUrl,
+    String? photoCategory,
     DateTime? visitedAt,
   }) async {
     final now = DateTime.now();
@@ -213,6 +222,11 @@ class MockCafeReviewRepository implements CafeReviewRepository {
     final normalizedPhotoUrl =
         (trimmedPhotoUrl != null && trimmedPhotoUrl.isNotEmpty)
         ? trimmedPhotoUrl
+        : null;
+    final trimmedPhotoCategory = photoCategory?.trim();
+    final normalizedPhotoCategory =
+        (trimmedPhotoCategory != null && trimmedPhotoCategory.isNotEmpty)
+        ? trimmedPhotoCategory
         : null;
     final idx = _reviews.indexWhere(
       (r) => r.cafeId == cafeId && r.userId == user.id,
@@ -226,6 +240,8 @@ class MockCafeReviewRepository implements CafeReviewRepository {
         clearReviewText: normalizedText == null,
         photoUrl: normalizedPhotoUrl,
         clearPhotoUrl: normalizedPhotoUrl == null,
+        photoCategory: normalizedPhotoCategory,
+        clearPhotoCategory: normalizedPhotoCategory == null,
         visitedAt: visitedAt ?? _reviews[idx].visitedAt,
         updatedAt: now,
       );
@@ -241,6 +257,7 @@ class MockCafeReviewRepository implements CafeReviewRepository {
       rating: rating.clamp(1, 5),
       reviewText: normalizedText,
       photoUrl: normalizedPhotoUrl,
+      photoCategory: normalizedPhotoCategory,
       visitedAt: visitedAt ?? now,
       createdAt: now,
       updatedAt: now,

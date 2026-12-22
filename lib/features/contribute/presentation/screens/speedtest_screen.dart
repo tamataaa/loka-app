@@ -44,6 +44,7 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
   bool _isSubmitting = false;
   bool _speedtestCancelled = false;
   bool _isDisposed = false;
+  WifiSpeedtestService? _activeSpeedtestService;
 
   @override
   void initState() {
@@ -64,6 +65,8 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
   void dispose() {
     _isDisposed = true;
     _speedtestCancelled = true;
+    _activeSpeedtestService?.abortActiveRun();
+    _activeSpeedtestService = null;
     _wifiDownController.dispose();
     _wifiUpController.dispose();
     _noteController.dispose();
@@ -121,6 +124,7 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
 
     try {
       final service = ref.read(wifiSpeedtestServiceProvider);
+      _activeSpeedtestService = service;
       final result = await service.run(
         isCancelled: () => _speedtestCancelled || _isDisposed,
         onProgress: (progress) {
@@ -156,10 +160,14 @@ class _SpeedtestScreenState extends ConsumerState<SpeedtestScreen> {
         );
       });
       _showSnack('Speedtest gagal: $e', isError: true);
+    } finally {
+      _activeSpeedtestService = null;
     }
   }
 
   void _cancelSpeedtest() {
+    _activeSpeedtestService?.abortActiveRun();
+    _activeSpeedtestService = null;
     setState(() {
       _speedtestCancelled = true;
       _isRunningSpeedtest = false;

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
+import 'package:loka/core/ml/cafe_photo_classifier.dart';
 import 'package:loka/features/auth/presentation/providers/auth_provider.dart';
 import 'package:loka/features/collections/presentation/providers/collections_provider.dart';
 import 'package:loka/features/contribute/data/cafe_review_repository.dart';
@@ -27,8 +30,11 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
   int _selectedRating = 0;
   bool _isSubmitting = false;
   bool _isUploadingPhoto = false;
+  bool _isClassifyingPhoto = false;
   PickedReviewPhoto? _pickedPhoto;
   String? _existingPhotoUrl;
+  CafePhotoClassification? _photoClassification;
+  String? _selectedPhotoCategory;
   String? _prefilledForKey;
 
   static const _starColor = Color(0xFFD98A1F);
@@ -94,11 +100,17 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
       _selectedRating = existing.rating;
       _reviewController.text = existing.reviewText ?? '';
       _existingPhotoUrl = existing.photoUrl;
+      _selectedPhotoCategory = existing.photoCategory;
+      _photoClassification = null;
+      _isClassifyingPhoto = false;
       _pickedPhoto = null;
     } else {
       _selectedRating = 0;
       _reviewController.clear();
       _existingPhotoUrl = null;
+      _selectedPhotoCategory = null;
+      _photoClassification = null;
+      _isClassifyingPhoto = false;
       _pickedPhoto = null;
     }
   }
@@ -243,10 +255,36 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
         setState(() {
           _pickedPhoto = picked;
           _existingPhotoUrl = null;
+          _photoClassification = null;
+          _selectedPhotoCategory = null;
+          _isClassifyingPhoto =
+              picked.localPath != null && picked.localPath!.isNotEmpty;
         });
+        if (picked.localPath != null && picked.localPath!.isNotEmpty) {
+          unawaited(_classifyPickedPhoto(picked));
+        }
       }
     } catch (e) {
       _showSnack('Gagal mengambil foto: $e', isError: true);
+    }
+  }
+
+  Future<void> _classifyPickedPhoto(PickedReviewPhoto picked) async {
+    final path = picked.localPath;
+    if (path == null || path.isEmpty) return;
+    try {
+      final result = await ref
+          .read(cafePhotoClassifierProvider)
+          .classifyFile(path);
+      if (!mounted || _pickedPhoto != picked) return;
+      setState(() {
+        _photoClassification = result;
+        _selectedPhotoCategory = result.category;
+        _isClassifyingPhoto = false;
+      });
+    } catch (_) {
+      if (!mounted || _pickedPhoto != picked) return;
+      setState(() => _isClassifyingPhoto = false);
     }
   }
 
@@ -292,12 +330,17 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
         }
       }
 
+      final finalPhotoCategory = (photoUrl != null && photoUrl.isNotEmpty)
+          ? _selectedPhotoCategory
+          : null;
+
       await repo.upsertReview(
         user: user,
         cafeId: targetCafeId,
         rating: _selectedRating,
         reviewText: _reviewController.text,
         photoUrl: photoUrl,
+        photoCategory: finalPhotoCategory,
       );
       ref.invalidate(userReviewsProvider);
       ref.invalidate(cafeReviewsProvider(targetCafeId));
@@ -307,6 +350,8 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
       setState(() {
         _pickedPhoto = null;
         _existingPhotoUrl = photoUrl;
+        _selectedPhotoCategory = finalPhotoCategory;
+        _photoClassification = null;
       });
       _showSnack(
         isEditing
@@ -376,6 +421,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantic = context.lokaColors;
     final isDark = theme.brightness == Brightness.dark;
     final user = ref.watch(currentUserProvider);
     final cafesAsync = ref.watch(allSemarangCafesProvider);
@@ -691,6 +737,9 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                                           : () => setState(() {
                                               _pickedPhoto = null;
                                               _existingPhotoUrl = null;
+                                              _photoClassification = null;
+                                              _selectedPhotoCategory = null;
+                                              _isClassifyingPhoto = false;
                                             }),
                                       child: const SizedBox(
                                         width: 32,
@@ -713,6 +762,143 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                       _DashedPhotoBox(
                         onTap: _isSubmitting ? null : _showPhotoSourceSheet,
                       ),
+                    if (_pickedPhoto != null ||
+                        (_existingPhotoUrl != null &&
+                            _existingPhotoUrl!.isNotEmpty)) ...[
+                      if (_isClassifyingPhoto) ...[
+                        const SizedBox(height: LokaSpacing.xs),
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Menganalisis foto...',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        if (_photoClassification != null) ...[
+                          const SizedBox(height: LokaSpacing.xs),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primaryContainer
+                                  .withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _photoClassification!.confidence > 0
+                                        ? '✨ Kategori Otomatis: ${_photoClassification!.category} (${_photoClassification!.confidencePercent}%)'
+                                        : '✨ Kategori Otomatis: ${_photoClassification!.category}',
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: theme
+                                              .colorScheme
+                                              .onPrimaryContainer,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!_photoClassification!.isRelevant) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: semantic.moderateContainer,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: semantic.moderate.withValues(
+                                    alpha: 0.35,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 16,
+                                    color: semantic.moderate,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Foto mungkin kurang sesuai dengan suasana kafe. Pastikan foto menampilkan area kafe atau menu.',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: isDark
+                                                ? theme.colorScheme.onSurface
+                                                : semantic.moderate,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: LokaSpacing.xs),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: CafePhotoCategories.all.map((category) {
+                            final isSelected =
+                                _selectedPhotoCategory == category;
+                            return ChoiceChip(
+                              label: Text(category),
+                              selected: isSelected,
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              selectedColor: theme.colorScheme.primaryContainer,
+                              backgroundColor: theme.colorScheme.surface,
+                              side: BorderSide(
+                                color: isSelected
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.outlineVariant,
+                              ),
+                              labelStyle: theme.textTheme.labelSmall?.copyWith(
+                                color: isSelected
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurfaceVariant,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                              onSelected: _isSubmitting
+                                  ? null
+                                  : (_) => setState(
+                                      () => _selectedPhotoCategory = category,
+                                    ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ],
                     const SizedBox(height: LokaSpacing.md),
                     SizedBox(
                       width: double.infinity,
@@ -883,6 +1069,46 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                               Text(
                                 review.reviewText!,
                                 style: theme.textTheme.bodyMedium,
+                              ),
+                            ],
+                            if (review.photoCategory != null &&
+                                review.photoCategory!.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primaryContainer
+                                      .withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(
+                                    LokaRadii.pill,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.auto_awesome_rounded,
+                                      size: 12,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        review.photoCategory!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                             if (review.photoUrl != null &&
