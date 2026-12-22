@@ -49,6 +49,10 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Loka memerlukan akses lokasi untuk menampilkan spot WFC terdekat dan menghitung jarak tempuh secara akurat.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Loka membutuhkan akses kamera untuk mengambil foto suasana kafe.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Loka membutuhkan akses galeri agar kamu dapat memilih foto suasana kafe.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

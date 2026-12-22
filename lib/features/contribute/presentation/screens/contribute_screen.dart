@@ -6,6 +6,7 @@ import 'package:loka/app/theme/loka_tokens.dart';
 import 'package:loka/features/auth/presentation/providers/auth_provider.dart';
 import 'package:loka/features/collections/presentation/providers/collections_provider.dart';
 import 'package:loka/features/contribute/data/cafe_review_repository.dart';
+import 'package:loka/features/contribute/data/review_photo_picker_service.dart';
 import 'package:loka/features/contribute/domain/cafe_review.dart';
 import 'package:loka/features/contribute/presentation/widgets/cafe_picker_sheet.dart';
 import 'package:loka/features/explore/domain/cafe_spot.dart';
@@ -25,6 +26,9 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
   String? _selectedCafeId;
   int _selectedRating = 0;
   bool _isSubmitting = false;
+  bool _isUploadingPhoto = false;
+  PickedReviewPhoto? _pickedPhoto;
+  String? _existingPhotoUrl;
   String? _prefilledForKey;
 
   static const _starColor = Color(0xFFD98A1F);
@@ -89,9 +93,13 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
     if (existing != null) {
       _selectedRating = existing.rating;
       _reviewController.text = existing.reviewText ?? '';
+      _existingPhotoUrl = existing.photoUrl;
+      _pickedPhoto = null;
     } else {
       _selectedRating = 0;
       _reviewController.clear();
+      _existingPhotoUrl = null;
+      _pickedPhoto = null;
     }
   }
 
@@ -123,6 +131,125 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
     }
   }
 
+  Future<void> _showPhotoSourceSheet() async {
+    if (_isSubmitting) return;
+    final selected = await showModalBottomSheet<ReviewPhotoSource>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              LokaSpacing.md,
+              0,
+              LokaSpacing.md,
+              LokaSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tambah Foto Suasana Kafe',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: LokaSpacing.xs),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: CircleAvatar(
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    child: Icon(
+                      Icons.photo_camera_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  title: const Text('Ambil dari Kamera'),
+                  subtitle: const Text('Foto langsung kondisi kafe saat ini'),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(ReviewPhotoSource.camera),
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: CircleAvatar(
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    child: Icon(
+                      Icons.photo_library_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  title: const Text('Pilih dari Galeri'),
+                  subtitle: const Text('Gunakan foto yang sudah tersimpan'),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(ReviewPhotoSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected != null && mounted) {
+      await _handlePickPhoto(selected);
+    }
+  }
+
+  Future<void> _handlePickPhoto(ReviewPhotoSource source) async {
+    final picker = ref.read(reviewPhotoPickerServiceProvider);
+    final label = source == ReviewPhotoSource.camera ? 'kamera' : 'galeri';
+    final permission = await picker.requestPermission(source);
+
+    if (!mounted) return;
+    if (permission == MediaPermissionResult.denied) {
+      _showSnack(
+        'Izin $label diperlukan untuk menambahkan foto suasana kafe.',
+      );
+      return;
+    }
+
+    if (permission == MediaPermissionResult.permanentlyDenied) {
+      final shouldOpen = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Izin ${label[0].toUpperCase()}${label.substring(1)} Diperlukan'),
+          content: Text(
+            'Akses $label ditolak permanen. Aktifkan izin melalui Pengaturan agar kamu bisa mengunggah foto suasana kafe.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Buka Pengaturan'),
+            ),
+          ],
+        ),
+      );
+      if (shouldOpen == true) {
+        await picker.openSettings();
+      }
+      return;
+    }
+
+    try {
+      final picked = await picker.pickPhoto(source);
+      if (picked != null && mounted) {
+        setState(() {
+          _pickedPhoto = picked;
+          _existingPhotoUrl = null;
+        });
+      }
+    } catch (e) {
+      _showSnack('Gagal mengambil foto: $e', isError: true);
+    }
+  }
+
   Future<void> _submitReview(
     List<CafeSpot> cafes, {
     String? fallbackCafeId,
@@ -150,19 +277,37 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      await ref
-          .read(cafeReviewRepositoryProvider)
-          .upsertReview(
-            user: user,
-            cafeId: targetCafeId,
-            rating: _selectedRating,
-            reviewText: _reviewController.text,
-          );
+      final repo = ref.read(cafeReviewRepositoryProvider);
+      String? photoUrl = _existingPhotoUrl;
+
+      if (_pickedPhoto != null) {
+        setState(() => _isUploadingPhoto = true);
+        photoUrl = await repo.uploadReviewPhoto(
+          userId: user.id,
+          cafeId: targetCafeId,
+          bytes: _pickedPhoto!.bytes,
+        );
+        if (mounted) {
+          setState(() => _isUploadingPhoto = false);
+        }
+      }
+
+      await repo.upsertReview(
+        user: user,
+        cafeId: targetCafeId,
+        rating: _selectedRating,
+        reviewText: _reviewController.text,
+        photoUrl: photoUrl,
+      );
       ref.invalidate(userReviewsProvider);
       ref.invalidate(cafeReviewsProvider(targetCafeId));
       _prefilledForKey = null;
 
       if (!mounted) return;
+      setState(() {
+        _pickedPhoto = null;
+        _existingPhotoUrl = photoUrl;
+      });
       _showSnack(
         isEditing
             ? 'Penilaian berhasil diperbarui!'
@@ -171,7 +316,12 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
     } catch (e) {
       _showSnack('Gagal menyimpan penilaian: $e', isError: true);
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() {
+          _isUploadingPhoto = false;
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
@@ -490,6 +640,80 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                       ),
                     ),
                     const SizedBox(height: LokaSpacing.md),
+                    Text(
+                      'Foto Suasana Kafe (opsional)',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: LokaSpacing.xs),
+                    if (_pickedPhoto != null ||
+                        (_existingPhotoUrl != null &&
+                            _existingPhotoUrl!.isNotEmpty))
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 168,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (_pickedPhoto != null)
+                                Image.memory(
+                                  _pickedPhoto!.bytes,
+                                  fit: BoxFit.cover,
+                                )
+                              else
+                                Image.network(
+                                  _existingPhotoUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => ColoredBox(
+                                    color: theme.colorScheme.surfaceContainer,
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 32,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Tooltip(
+                                  message: 'Hapus foto',
+                                  child: Material(
+                                    color: const Color(0xCC0D2E2A),
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: _isSubmitting
+                                          ? null
+                                          : () => setState(() {
+                                              _pickedPhoto = null;
+                                              _existingPhotoUrl = null;
+                                            }),
+                                      child: const SizedBox(
+                                        width: 32,
+                                        height: 32,
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 18,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      _DashedPhotoBox(
+                        onTap: _isSubmitting ? null : _showPhotoSourceSheet,
+                      ),
+                    const SizedBox(height: LokaSpacing.md),
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -516,7 +740,11 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                               )
                             : const Icon(Icons.star_outline_rounded, size: 20),
                         label: Text(
-                          isEditing ? 'Perbarui Penilaian' : 'Kirim Penilaian',
+                          _isUploadingPhoto
+                              ? 'Mengunggah foto...'
+                              : (isEditing
+                                    ? 'Perbarui Penilaian'
+                                    : 'Kirim Penilaian'),
                         ),
                       ),
                     ),
@@ -657,6 +885,30 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                                 style: theme.textTheme.bodyMedium,
                               ),
                             ],
+                            if (review.photoUrl != null &&
+                                review.photoUrl!.isNotEmpty) ...[
+                              const SizedBox(height: LokaSpacing.xs),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(
+                                  width: 168,
+                                  height: 112,
+                                  child: Image.network(
+                                    review.photoUrl!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => ColoredBox(
+                                      color: theme.colorScheme.surfaceContainer,
+                                      child: Icon(
+                                        Icons.broken_image_outlined,
+                                        size: 24,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         );
                       }),
@@ -668,5 +920,88 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
         ),
       ),
     );
+  }
+}
+
+class _DashedPhotoBox extends StatelessWidget {
+  const _DashedPhotoBox({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return CustomPaint(
+      painter: _DashedBorderPainter(
+        color: theme.colorScheme.outline,
+        radius: 14,
+      ),
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: double.infinity,
+            height: 92,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.add_a_photo_outlined,
+                  size: 24,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tambah foto dari Kamera / Galeri',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
   }
 }

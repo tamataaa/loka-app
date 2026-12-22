@@ -469,6 +469,30 @@ class _CafeRatingsCard extends ConsumerWidget {
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
+                    if (review.photoUrl != null &&
+                        review.photoUrl!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 144,
+                            height: 96,
+                            child: Image.network(
+                              review.photoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => ColoredBox(
+                                color: theme.colorScheme.surfaceContainer,
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 24,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 );
               }),

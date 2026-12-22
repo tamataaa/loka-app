@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,11 +14,18 @@ abstract class CafeReviewRepository {
 
   Future<List<CafeReview>> fetchReviewsByUser(String userId);
 
+  Future<String> uploadReviewPhoto({
+    required String userId,
+    required String cafeId,
+    required Uint8List bytes,
+  });
+
   Future<CafeReview> upsertReview({
     required LokaUser user,
     required String cafeId,
     required int rating,
     String? reviewText,
+    String? photoUrl,
     DateTime? visitedAt,
   });
 
@@ -25,6 +34,8 @@ abstract class CafeReviewRepository {
 
 class SupabaseCafeReviewRepository implements CafeReviewRepository {
   SupabaseCafeReviewRepository(this._client, this._authRepository);
+
+  static const String reviewPhotosBucket = 'review-photos';
 
   final SupabaseClient _client;
   final AuthRepository _authRepository;
@@ -79,15 +90,38 @@ class SupabaseCafeReviewRepository implements CafeReviewRepository {
   }
 
   @override
+  Future<String> uploadReviewPhoto({
+    required String userId,
+    required String cafeId,
+    required Uint8List bytes,
+  }) async {
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final path = '$userId/${cafeId}_$timestamp.jpg';
+    await _client.storage
+        .from(reviewPhotosBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: true,
+          ),
+        );
+    return _client.storage.from(reviewPhotosBucket).getPublicUrl(path);
+  }
+
+  @override
   Future<CafeReview> upsertReview({
     required LokaUser user,
     required String cafeId,
     required int rating,
     String? reviewText,
+    String? photoUrl,
     DateTime? visitedAt,
   }) async {
     await _authRepository.ensureProfileExists(user);
     final trimmedText = reviewText?.trim();
+    final trimmedPhotoUrl = photoUrl?.trim();
     final visitDate = visitedAt ?? DateTime.now();
 
     final row = await _client
@@ -100,6 +134,9 @@ class SupabaseCafeReviewRepository implements CafeReviewRepository {
             'rating': rating.clamp(1, 5),
             'review_text': (trimmedText != null && trimmedText.isNotEmpty)
                 ? trimmedText
+                : null,
+            'photo_url': (trimmedPhotoUrl != null && trimmedPhotoUrl.isNotEmpty)
+                ? trimmedPhotoUrl
                 : null,
             'visited_at': _formatDateOnly(visitDate),
           },
@@ -122,6 +159,8 @@ class MockCafeReviewRepository implements CafeReviewRepository {
     : _reviews = [...?initialReviews];
 
   final List<CafeReview> _reviews;
+  final List<({String userId, String cafeId, String url, int byteLength})>
+  uploadedPhotos = [];
   int _seq = 1;
 
   @override
@@ -139,17 +178,41 @@ class MockCafeReviewRepository implements CafeReviewRepository {
   }
 
   @override
+  Future<String> uploadReviewPhoto({
+    required String userId,
+    required String cafeId,
+    required Uint8List bytes,
+  }) async {
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final url =
+        'https://mock.loka.id/review-photos/$userId/${cafeId}_$timestamp.jpg';
+    uploadedPhotos.add((
+      userId: userId,
+      cafeId: cafeId,
+      url: url,
+      byteLength: bytes.length,
+    ));
+    return url;
+  }
+
+  @override
   Future<CafeReview> upsertReview({
     required LokaUser user,
     required String cafeId,
     required int rating,
     String? reviewText,
+    String? photoUrl,
     DateTime? visitedAt,
   }) async {
     final now = DateTime.now();
     final trimmedText = reviewText?.trim();
     final normalizedText = (trimmedText != null && trimmedText.isNotEmpty)
         ? trimmedText
+        : null;
+    final trimmedPhotoUrl = photoUrl?.trim();
+    final normalizedPhotoUrl =
+        (trimmedPhotoUrl != null && trimmedPhotoUrl.isNotEmpty)
+        ? trimmedPhotoUrl
         : null;
     final idx = _reviews.indexWhere(
       (r) => r.cafeId == cafeId && r.userId == user.id,
@@ -161,6 +224,8 @@ class MockCafeReviewRepository implements CafeReviewRepository {
         rating: rating.clamp(1, 5),
         reviewText: normalizedText,
         clearReviewText: normalizedText == null,
+        photoUrl: normalizedPhotoUrl,
+        clearPhotoUrl: normalizedPhotoUrl == null,
         visitedAt: visitedAt ?? _reviews[idx].visitedAt,
         updatedAt: now,
       );
@@ -175,6 +240,7 @@ class MockCafeReviewRepository implements CafeReviewRepository {
       reviewerName: user.displayName,
       rating: rating.clamp(1, 5),
       reviewText: normalizedText,
+      photoUrl: normalizedPhotoUrl,
       visitedAt: visitedAt ?? now,
       createdAt: now,
       updatedAt: now,
