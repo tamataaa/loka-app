@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from train_all import extract_seed_cafes
+from train_all import extract_seed_cafes, train_models_in_memory
 
 
 @pytest.fixture(scope="module")
@@ -177,3 +177,19 @@ def test_validation_errors(client: TestClient) -> None:
         ).status_code
         == 422
     )
+
+
+def test_in_memory_fallback_training() -> None:
+    bundle = train_models_in_memory(seed_cafes=[])
+    assert set(bundle.keys()) == {
+        "sentiment_model",
+        "wfc_model",
+        "cluster_bundle",
+        "best_time_bundle",
+        "evaluation_report",
+    }
+    models = bundle["evaluation_report"]["models"]
+    assert models["sentiment"]["metrics"]["accuracy"] >= 0.9
+    assert models["wfc_class"]["metrics"]["accuracy"] >= 0.9
+    assert models["cluster"]["metrics"]["silhouette_score"] > 0.3
+    assert models["best_time"]["metrics"]["r2_score"] >= 0.9

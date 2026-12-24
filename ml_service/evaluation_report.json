@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T21:14:06.201577+00:00",
+  "generated_at": "2026-12-24T21:42:21.590151+00:00",
   "seed_cafes_extracted": 57,
   "models": {
     "sentiment": {
@@ -71,16 +71,16 @@
         "rating"
       ],
       "feature_importances": {
-        "download_mbps": 0.3414,
-        "upload_mbps": 0.2421,
-        "ping_ms": 0.1616,
-        "outlet_score": 0.1116,
-        "noise_level": 0.1075,
-        "rating": 0.0359
+        "download_mbps": 0.3631,
+        "upload_mbps": 0.2364,
+        "ping_ms": 0.1613,
+        "outlet_score": 0.1047,
+        "noise_level": 0.1036,
+        "rating": 0.0308
       },
       "metrics": {
-        "accuracy": 0.9896,
-        "f1_macro": 0.9899
+        "accuracy": 1.0,
+        "f1_macro": 1.0
       }
     },
     "cluster": {
@@ -95,35 +95,35 @@
         "rating"
       ],
       "cluster_labels": {
-        "0": "Hardcore WFC",
-        "2": "Meeting & Santai",
+        "2": "Hardcore WFC",
+        "0": "Meeting & Santai",
         "1": "Nongkrong Hemat"
       },
       "centroids": {
         "Hardcore WFC": {
-          "download_mbps": 108.48,
-          "outlet_score": 4.53,
+          "download_mbps": 104.61,
+          "outlet_score": 4.67,
           "noise_level": 1.72,
-          "price_level": 2.0,
-          "rating": 4.61
+          "price_level": 1.97,
+          "rating": 4.59
         },
         "Meeting & Santai": {
-          "download_mbps": 61.6,
-          "outlet_score": 3.21,
-          "noise_level": 2.95,
-          "price_level": 2.9,
-          "rating": 4.66
+          "download_mbps": 62.49,
+          "outlet_score": 3.05,
+          "noise_level": 2.9,
+          "price_level": 2.87,
+          "rating": 4.64
         },
         "Nongkrong Hemat": {
-          "download_mbps": 24.64,
-          "outlet_score": 2.48,
+          "download_mbps": 23.98,
+          "outlet_score": 2.46,
           "noise_level": 3.7,
-          "price_level": 1.55,
-          "rating": 3.89
+          "price_level": 1.53,
+          "rating": 3.88
         }
       },
       "metrics": {
-        "silhouette_score": 0.4906
+        "silhouette_score": 0.4998
       }
     },
     "best_time": {
@@ -139,12 +139,12 @@
         "is_weekend"
       ],
       "metrics": {
-        "mbps_mae": 1.4491,
-        "mbps_r2": 0.9956,
-        "crowd_mae": 1.9569,
-        "crowd_r2": 0.9884,
-        "mae": 1.703,
-        "r2_score": 0.992
+        "mbps_mae": 1.4282,
+        "mbps_r2": 0.9958,
+        "crowd_mae": 2.23,
+        "crowd_r2": 0.9849,
+        "mae": 1.8291,
+        "r2_score": 0.9903
       }
     }
   }

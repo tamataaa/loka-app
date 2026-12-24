@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, List, Union
 
 import joblib
-import pandas as pd
+import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -66,23 +66,45 @@ BEST_TIME_FEATURES = [
 ]
 
 
-def _load_artifacts(app: FastAPI) -> None:
+def _ensure_models_loaded(app: FastAPI) -> None:
+    """Load pre-trained .joblib artifacts; fall back to in-memory training if needed.
+
+    In serverless environments (such as Vercel Python), container ABI/library
+    versions can differ from local `.joblib` binaries, so falling back to
+    `train_models_in_memory()` guarantees zero crashes on read-only filesystems.
+    """
+    if getattr(app.state, "models_loaded", False):
+        return
+
     sentiment_path = MODELS_DIR / "sentiment_pipeline.joblib"
     wfc_path = MODELS_DIR / "wfc_classifier.joblib"
     cluster_path = MODELS_DIR / "cafe_cluster_pipeline.joblib"
     best_time_path = MODELS_DIR / "best_time_regressor.joblib"
 
-    app.state.sentiment_model = joblib.load(sentiment_path)
-    app.state.wfc_model = joblib.load(wfc_path)
-    app.state.cluster_bundle = joblib.load(cluster_path)
-    app.state.best_time_bundle = joblib.load(best_time_path)
-    app.state.evaluation_report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
-    app.state.models_loaded = True
+    try:
+        app.state.sentiment_model = joblib.load(sentiment_path)
+        app.state.wfc_model = joblib.load(wfc_path)
+        app.state.cluster_bundle = joblib.load(cluster_path)
+        app.state.best_time_bundle = joblib.load(best_time_path)
+        app.state.evaluation_report = json.loads(
+            REPORT_PATH.read_text(encoding="utf-8")
+        )
+        app.state.models_loaded = True
+    except Exception:
+        from train_all import train_models_in_memory
+
+        bundle = train_models_in_memory()
+        app.state.sentiment_model = bundle["sentiment_model"]
+        app.state.wfc_model = bundle["wfc_model"]
+        app.state.cluster_bundle = bundle["cluster_bundle"]
+        app.state.best_time_bundle = bundle["best_time_bundle"]
+        app.state.evaluation_report = bundle["evaluation_report"]
+        app.state.models_loaded = True
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _load_artifacts(app)
+    _ensure_models_loaded(app)
     yield
 
 
@@ -126,6 +148,7 @@ def root() -> Dict[str, str]:
 
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
+    _ensure_models_loaded(app)
     loaded = bool(getattr(app.state, "models_loaded", False))
     return HealthResponse(
         status="ok" if loaded else "degraded",
@@ -137,6 +160,7 @@ def health() -> HealthResponse:
 
 @app.get("/ml/metrics", response_model=MetricsResponse)
 def get_metrics() -> MetricsResponse:
+    _ensure_models_loaded(app)
     report = getattr(app.state, "evaluation_report", None)
     if report is None:
         raise HTTPException(status_code=503, detail="Evaluation report belum tersedia.")
@@ -145,6 +169,7 @@ def get_metrics() -> MetricsResponse:
 
 @app.post("/ml/sentiment", response_model=SentimentResponse)
 def predict_sentiment(payload: SentimentRequest) -> SentimentResponse:
+    _ensure_models_loaded(app)
     cleaned = payload.text.strip()
     if not cleaned:
         raise HTTPException(status_code=422, detail="Teks ulasan tidak boleh kosong.")
@@ -162,21 +187,22 @@ def predict_sentiment(payload: SentimentRequest) -> SentimentResponse:
 
 @app.post("/ml/wfc-class", response_model=WfcClassResponse)
 def predict_wfc_class(payload: WfcClassRequest) -> WfcClassResponse:
+    _ensure_models_loaded(app)
     model = app.state.wfc_model
-    df = pd.DataFrame(
+    features = np.array(
         [
-            {
-                "download_mbps": payload.download_mbps,
-                "upload_mbps": payload.upload_mbps,
-                "ping_ms": payload.ping_ms,
-                "outlet_score": payload.outlet_score,
-                "noise_level": payload.noise_level,
-                "rating": payload.rating,
-            }
+            [
+                payload.download_mbps,
+                payload.upload_mbps,
+                payload.ping_ms,
+                payload.outlet_score,
+                payload.noise_level,
+                payload.rating,
+            ]
         ],
-        columns=WFC_FEATURES,
+        dtype=float,
     )
-    probs = model.predict_proba(df)[0]
+    probs = model.predict_proba(features)[0]
     classes = list(model.classes_)
     best_idx = int(probs.argmax())
 
@@ -195,6 +221,7 @@ def predict_wfc_class(payload: WfcClassRequest) -> WfcClassResponse:
 def predict_cluster(
     payload: Union[ClusterCafeRequest, List[ClusterCafeRequest]],
 ) -> Union[ClusterItemResponse, ClusterBatchResponse]:
+    _ensure_models_loaded(app)
     bundle = app.state.cluster_bundle
     pipeline = bundle["pipeline"]
     label_map: Dict[int, str] = bundle["cluster_labels"]
@@ -204,20 +231,20 @@ def predict_cluster(
     if not items:
         return ClusterBatchResponse(results=[])
 
-    df = pd.DataFrame(
+    features = np.array(
         [
-            {
-                "download_mbps": item.download_mbps,
-                "outlet_score": item.outlet_score,
-                "noise_level": item.noise_level,
-                "price_level": item.price_level,
-                "rating": item.rating,
-            }
+            [
+                item.download_mbps,
+                item.outlet_score,
+                item.noise_level,
+                item.price_level,
+                item.rating,
+            ]
             for item in items
         ],
-        columns=CLUSTER_FEATURES,
+        dtype=float,
     )
-    cluster_ids = pipeline.predict(df)
+    cluster_ids = pipeline.predict(features)
 
     results = [
         ClusterItemResponse(
@@ -234,6 +261,7 @@ def predict_cluster(
 
 @app.post("/ml/best-time", response_model=BestTimeResponse)
 def predict_best_time(payload: BestTimeRequest) -> BestTimeResponse:
+    _ensure_models_loaded(app)
     bundle = app.state.best_time_bundle
     mbps_reg = bundle["mbps_regressor"]
     crowd_reg = bundle["crowd_regressor"]
@@ -241,20 +269,15 @@ def predict_best_time(payload: BestTimeRequest) -> BestTimeResponse:
     is_weekend = 1 if payload.day_of_week >= 5 else 0
     hours = list(range(8, 23))  # 08:00 - 22:00
 
-    df = pd.DataFrame(
+    features = np.array(
         [
-            {
-                "base_download_mbps": payload.base_download_mbps,
-                "day_of_week": payload.day_of_week,
-                "hour": hour,
-                "is_weekend": is_weekend,
-            }
+            [payload.base_download_mbps, payload.day_of_week, hour, is_weekend]
             for hour in hours
         ],
-        columns=BEST_TIME_FEATURES,
+        dtype=float,
     )
-    pred_mbps = mbps_reg.predict(df)
-    pred_crowd = crowd_reg.predict(df)
+    pred_mbps = mbps_reg.predict(features)
+    pred_crowd = crowd_reg.predict(features)
 
     hourly_predictions: List[HourlyPrediction] = []
     for hour, mbps, crowd in zip(hours, pred_mbps, pred_crowd):

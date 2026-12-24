@@ -55,7 +55,7 @@
   4. **Prediksi Jam Terbaik WFC** — Dual `RandomForestRegressor` (`1.071` baris jam `07:00–23:00`; `predicted_mbps` MAE `1.4491` / R² `0.9956`, `crowd_score` MAE `1.9569` / R² `0.9884`) → `POST /ml/best-time`.
   - Endpoint utilitas: `GET /health`, `GET /ml/metrics`, dan dokumentasi interaktif Swagger di `/docs`.
 - **Integrasi Flutter ↔ FastAPI ML**:
-  - `LokaMlApiService` (`lib/core/ml/loka_ml_api_service.dart`) dan `EnvConfig.mlServiceUrl` (membaca `ML_SERVICE_URL` dengan kompatibilitas fallback `ML_API_BASE_URL`; default lokal `http://10.0.2.2:8000` di Android Emulator, `http://127.0.0.1:8000` di Web/Desktop, mendukung cloud Render.com dengan timeout 25 detik dan `warmUp()` non-blocking ke `/health`).
+  - `LokaMlApiService` (`lib/core/ml/loka_ml_api_service.dart`) dan `EnvConfig.mlServiceUrl` (membaca `ML_SERVICE_URL` dengan kompatibilitas fallback `ML_API_BASE_URL`; default lokal `http://10.0.2.2:8000` di Android Emulator, `http://127.0.0.1:8000` di Web/Desktop, mendukung cloud Vercel Serverless Python dengan timeout 25 detik dan `warmUp()` non-blocking ke `/health`).
   - Kartu **Analitik AI & Jam Terbaik WFC** (`CafeMlInsightsCard`) di halaman Detail Kafe: badge Kelas WFC & Karakter Kafe, pemilih hari (`Sen`–`Min`), 3 jam terbaik, grafik 15 batang per jam (`08:00–22:00`), dan ringkasan Bahasa Indonesia (otomatis tersembunyi jika server offline).
   - Analisis **Sentimen Ulasan Live** (*debounced 600 ms*) di halaman Kontribusi & Rating saat pengguna mengetik ulasan (≥ 10 karakter).
 
@@ -69,7 +69,7 @@
 - **Peta & Rute**: `flutter_map`, `latlong2`, OpenStreetMap tiles, FOSSGIS OSRM
 - **Lokasi & Jaringan**: `geolocator`, `connectivity_plus`, `http`
 - **Media, Izin & ML On-Device**: `image_picker`, `permission_handler`, `google_mlkit_image_labeling`
-- **Backend ML (`ml_service/`)**: Python 3, FastAPI, Uvicorn, Pydantic, `scikit-learn`, NumPy, Pandas, Joblib, `pytest`, `httpx`
+- **Backend ML (`ml_service/`)**: Python 3, FastAPI, Uvicorn, Pydantic, `scikit-learn`, NumPy, Joblib, Vercel Serverless Python, `pytest`, `httpx`
 - **UI & Utilitas**: `google_fonts`, `intl`, `url_launcher`, `flutter_dotenv`, `flutter_launcher_icons`
 
 ---
@@ -99,13 +99,16 @@ loka/
 │       └── splash/           # Splash screen Loka
 ├── ml_service/
 │   ├── data/                 # Dataset latih CSV (sentimen, WFC class, clustering, jam terbaik)
-│   ├── models/               # Artefak model scikit-learn terlatih (.joblib)
+│   ├── models/               # Artefak model scikit-learn terlatih (.joblib terkompresi)
+│   ├── .vercelignore         # Daftar file lokal yang diabaikan saat deploy Vercel
 │   ├── evaluation_report.json# Laporan metrik evaluasi semua 4 model ML
-│   ├── main.py               # Aplikasi FastAPI + CORS + lifespan loader + REST endpoints
-│   ├── requirements.txt      # Dependensi Python backend ML
+│   ├── main.py               # Aplikasi FastAPI + CORS + fallback in-memory + REST endpoints
+│   ├── requirements.txt      # Dependensi runtime ringan (tanpa pandas)
+│   ├── requirements-dev.txt  # Dependensi pengujian lokal (pytest, httpx)
 │   ├── schemas.py            # Model request & response Pydantic
-│   ├── test_api.py           # Pengujian endpoint FastAPI (8 tes pytest)
-│   └── train_all.py          # Script training semua 4 model + evaluasi
+│   ├── test_api.py           # Pengujian endpoint FastAPI (9 tes pytest)
+│   ├── train_all.py          # Script training semua 4 model + evaluasi
+│   └── vercel.json           # Konfigurasi deployment Vercel Serverless Python
 ├── supabase/
 │   ├── migrations/           # Migrasi SQL berurutan 0001 – 0010
 │   └── seed.sql              # Seed 57 spot kafe aktif Kota Semarang
@@ -123,7 +126,7 @@ Copy-Item .env.example .env
 ```
 - Kosongkan nilainya jika ingin menjalankan aplikasi dengan **Data Seed lokal** (`MockCafeRepository`).
 - Isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (atau `SUPABASE_PUBLISHABLE_KEY`) untuk terhubung ke project Supabase asli.
-- Isi `ML_SERVICE_URL` (mis. `https://loka-ml-service.onrender.com` untuk backend cloud Render, atau `http://<IP-LAN>:8000` untuk perangkat fisik). Jika dikosongkan, Android Emulator memakai `http://10.0.2.2:8000` dan Web/Desktop memakai `http://127.0.0.1:8000`.
+- Isi `ML_SERVICE_URL` (mis. `https://loka-ml-service.vercel.app` untuk backend cloud Vercel, atau `http://<IP-LAN>:8000` untuk perangkat fisik). Jika dikosongkan, Android Emulator memakai `http://10.0.2.2:8000` dan Web/Desktop memakai `http://127.0.0.1:8000`.
 
 ### 2. Install Dependensi & Jalankan
 ```bash
@@ -160,7 +163,7 @@ Backend ML bersifat opsional untuk menjalankan aplikasi utama (UI analitik AI ot
 cd ml_service
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 # (Opsional) Latih ulang 4 model & regenerasi evaluation_report.json
 python train_all.py
@@ -170,18 +173,13 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 Buka dokumentasi interaktif Swagger di `http://localhost:8000/docs` atau cek kesehatan server di `http://localhost:8000/health`.
 
-### 5. Deploy Backend ML ke Cloud (Gratis)
-**Opsi A — Hugging Face Spaces (Gratis tanpa kartu kredit & tanpa install Docker lokal):**
-1. Buat akun gratis di [Hugging Face](https://huggingface.co), lalu pilih **New Space** (SDK: **Docker**, template: **Blank**, Visibility: **Public**).
-2. Buka tab **Files → Add file → Upload files**, lalu unggah 7 file kecil dari `ml_service/` (`Dockerfile`, `.dockerignore`, `README.md`, `requirements.txt`, `main.py`, `schemas.py`, `train_all.py`).
-3. Server Hugging Face akan otomatis membangun Docker image, menjalankan `python train_all.py`, dan menyalakan API di port `7860`.
-4. Salin URL langsung Space (mis. `https://<username>-loka-ml-service.hf.space`) ke `ML_SERVICE_URL` di `.env` atau `--dart-define=ML_SERVICE_URL=...`.
-
-**Opsi B — Render.com (Free Tier via Blueprint):**
-Proyek juga dilengkapi Blueprint [`render.yaml`](render.yaml) (region `singapore`, `rootDir: ml_service`, `PYTHON_VERSION=3.11.9`, health check `/health`):
-1. Hubungkan repository GitHub ini di [Render Dashboard](https://dashboard.render.com/) melalui **New → Blueprint**.
-2. Render akan otomatis membuat service `loka-ml-service`, memasang dependensi, melatih ulang 4 model (`train_all.py`), dan menjalankan `uvicorn`.
-3. Setelah status **Live**, salin URL service (mis. `https://loka-ml-service.onrender.com`) ke `ML_SERVICE_URL` di `.env` atau `--dart-define=ML_SERVICE_URL=...`.
+### 5. Deploy Backend ML ke Vercel (Hobby — Gratis Tanpa Kartu Kredit)
+Backend ML sudah dikonfigurasi untuk **Vercel Serverless Python** melalui [`ml_service/vercel.json`](ml_service/vercel.json) (tanpa dependensi `pandas` saat runtime dan dilengkapi fallback training otomatis di memori bila versi ABI container berbeda dari `.joblib` lokal):
+1. Login ke [Vercel](https://vercel.com) menggunakan akun **GitHub**.
+2. Klik **Add New → Project**, lalu import repository **`tamataaa/loka-app`**.
+3. Pada bagian **Root Directory**, ubah ke **`ml_service`**.
+4. Klik **Deploy** (Vercel otomatis membaca `vercel.json` dan `requirements.txt`).
+5. Setelah live, salin URL produksi (mis. `https://loka-ml-service.vercel.app`) ke `ML_SERVICE_URL` di `.env` atau `--dart-define=ML_SERVICE_URL=...`.
 
 ---
 
@@ -194,7 +192,7 @@ flutter analyze
 flutter test
 ```
 
-Jalankan pengujian endpoint backend ML FastAPI (`8` tes `pytest` di dalam folder `ml_service/`):
+Jalankan pengujian endpoint backend ML FastAPI (`9` tes `pytest` di dalam folder `ml_service/`):
 
 ```powershell
 cd ml_service

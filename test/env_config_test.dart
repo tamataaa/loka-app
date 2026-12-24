@@ -28,11 +28,11 @@ SUPABASE_ANON_KEY= sb_publishable_test_key
 
   test('EnvConfig reads ML_SERVICE_URL and trims trailing slashes', () {
     dotenv.loadFromString(
-      envString: 'ML_SERVICE_URL= https://loka-ml-service.onrender.com/// ',
+      envString: 'ML_SERVICE_URL= https://loka-ml-service.vercel.app/// ',
     );
 
-    expect(EnvConfig.mlServiceUrl, 'https://loka-ml-service.onrender.com');
-    expect(EnvConfig.mlApiBaseUrl, 'https://loka-ml-service.onrender.com');
+    expect(EnvConfig.mlServiceUrl, 'https://loka-ml-service.vercel.app');
+    expect(EnvConfig.mlApiBaseUrl, 'https://loka-ml-service.vercel.app');
   });
 
   test('EnvConfig falls back to legacy ML_API_BASE_URL', () {

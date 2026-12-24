@@ -191,7 +191,7 @@ class LokaMlApiService {
   String get baseUrl => _baseUrl;
 
   /// Non-blocking health check designed for fire-and-forget warmup on app start
-  /// so cloud hosts like Render Free Tier begin waking from cold start early.
+  /// so serverless cloud hosts like Vercel begin warming up early.
   Future<bool> warmUp() async {
     final ownsClient = _injectedClient == null;
     final client = _injectedClient ?? http.Client();

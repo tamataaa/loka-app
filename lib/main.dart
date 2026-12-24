@@ -28,7 +28,7 @@ Future<void> main() async {
     );
   }
 
-  // Bangunkan backend ML (mis. Render Free Tier cold start) secara non-blocking.
+  // Bangunkan backend ML (mis. Vercel serverless cold start) secara non-blocking.
   unawaited(LokaMlApiService().warmUp());
 
   runApp(const ProviderScope(child: LokaApp()));

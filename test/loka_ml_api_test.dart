@@ -214,17 +214,17 @@ void main() {
         seenPath = req.url.toString();
         return http.Response('{"status":"ok"}', 200);
       }),
-      baseUrl: 'https://loka-ml-service.onrender.com/// ',
+      baseUrl: 'https://loka-ml-service.vercel.app/// ',
     );
 
-    expect(warmService.baseUrl, 'https://loka-ml-service.onrender.com');
+    expect(warmService.baseUrl, 'https://loka-ml-service.vercel.app');
     expect(await warmService.warmUp(), isTrue);
     expect(seenMethod, 'GET');
-    expect(seenPath, 'https://loka-ml-service.onrender.com/health');
+    expect(seenPath, 'https://loka-ml-service.vercel.app/health');
 
     final errorWarmService = LokaMlApiService(
       client: _MockMlHttpClient((_) async => http.Response('sleeping', 503)),
-      baseUrl: 'https://loka-ml-service.onrender.com',
+      baseUrl: 'https://loka-ml-service.vercel.app',
     );
     expect(await errorWarmService.warmUp(), isFalse);
   });

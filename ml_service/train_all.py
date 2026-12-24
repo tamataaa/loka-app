@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import joblib
 import numpy as np
-import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -126,7 +126,14 @@ def extract_seed_cafes(seed_sql_path: Path = SEED_SQL_PATH) -> List[Dict[str, An
 # ---------------------------------------------------------------------------
 # Model 1: Analisis Sentimen Ulasan Pengunjung (TF-IDF + LogisticRegression)
 # ---------------------------------------------------------------------------
-def build_sentiment_dataset() -> pd.DataFrame:
+def _write_csv(path: Path, rows: List[Dict[str, Any]], fieldnames: List[str]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def build_sentiment_dataset() -> List[Dict[str, str]]:
     """Create a balanced, realistic 300-sample Indonesian cafe review dataset (100 per class)."""
     positive_reviews = [
         "Wi-Fi kencang banget dan stabil buat video call HD tanpa putus.",
@@ -446,19 +453,33 @@ def build_sentiment_dataset() -> pd.DataFrame:
         + [{"text": t, "sentiment": "Netral"} for t in neutral_reviews]
         + [{"text": t, "sentiment": "Negatif"} for t in negative_reviews]
     )
-    df = pd.DataFrame(rows).drop_duplicates(subset=["text"]).reset_index(drop=True)
-    return df
+    seen = set()
+    unique_rows: List[Dict[str, str]] = []
+    for row in rows:
+        if row["text"] not in seen:
+            seen.add(row["text"])
+            unique_rows.append(row)
+    return unique_rows
 
 
-def train_sentiment_model() -> Dict[str, Any]:
-    df = build_sentiment_dataset()
-    df.to_csv(DATA_DIR / "sentiment_reviews_id.csv", index=False)
+def train_sentiment_model(
+    save_artifacts: bool = True,
+) -> Tuple[Pipeline, Dict[str, Any]]:
+    rows = build_sentiment_dataset()
+    if save_artifacts:
+        _write_csv(
+            DATA_DIR / "sentiment_reviews_id.csv",
+            rows,
+            ["text", "sentiment"],
+        )
 
+    texts = [r["text"] for r in rows]
+    labels = [r["sentiment"] for r in rows]
     X_train, X_test, y_train, y_test = train_test_split(
-        df["text"],
-        df["sentiment"],
+        texts,
+        labels,
         test_size=0.2,
-        stratify=df["sentiment"],
+        stratify=labels,
         random_state=RANDOM_SEED,
     )
 
@@ -490,12 +511,13 @@ def train_sentiment_model() -> Dict[str, Any]:
     cls_report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
 
     model_path = MODELS_DIR / "sentiment_pipeline.joblib"
-    joblib.dump(pipeline, model_path, compress=3)
+    if save_artifacts:
+        joblib.dump(pipeline, model_path, compress=3)
 
-    return {
+    report = {
         "algorithm": "TfidfVectorizer(ngram_range=(1,2)) + LogisticRegression",
         "artifact": f"models/{model_path.name}",
-        "dataset_rows": int(len(df)),
+        "dataset_rows": int(len(rows)),
         "train_samples": int(len(X_train)),
         "test_samples": int(len(X_test)),
         "classes": list(pipeline.classes_),
@@ -505,6 +527,7 @@ def train_sentiment_model() -> Dict[str, Any]:
         },
         "classification_report": cls_report,
     }
+    return pipeline, report
 
 
 # ---------------------------------------------------------------------------
@@ -522,7 +545,7 @@ WFC_FEATURES = [
 
 def build_wfc_dataset(
     seed_cafes: List[Dict[str, Any]], rng: np.random.Generator
-) -> pd.DataFrame:
+) -> List[Dict[str, Any]]:
     """Adapt seed.sql cafes and generate 420 balanced, realistic WFC records."""
     rows: List[Dict[str, Any]] = []
 
@@ -598,18 +621,25 @@ def build_wfc_dataset(
             rating = rng.uniform(3.5, 4.3)
         add_sample(label, dl, ul, ping, outlet, noise, rating)
 
-    df = pd.DataFrame(rows)
-    return df.sample(frac=1.0, random_state=RANDOM_SEED).reset_index(drop=True)
+    order = rng.permutation(len(rows))
+    return [rows[int(idx)] for idx in order]
 
 
 def train_wfc_classifier(
-    seed_cafes: List[Dict[str, Any]], rng: np.random.Generator
-) -> Dict[str, Any]:
-    df = build_wfc_dataset(seed_cafes, rng)
-    df.to_csv(DATA_DIR / "wfc_classification_dataset.csv", index=False)
+    seed_cafes: List[Dict[str, Any]],
+    rng: np.random.Generator,
+    save_artifacts: bool = True,
+) -> Tuple[RandomForestClassifier, Dict[str, Any]]:
+    rows = build_wfc_dataset(seed_cafes, rng)
+    if save_artifacts:
+        _write_csv(
+            DATA_DIR / "wfc_classification_dataset.csv",
+            rows,
+            WFC_FEATURES + ["wfc_class"],
+        )
 
-    X = df[WFC_FEATURES]
-    y = df["wfc_class"]
+    X = np.array([[r[feat] for feat in WFC_FEATURES] for r in rows], dtype=float)
+    y = np.array([r["wfc_class"] for r in rows])
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
@@ -619,7 +649,7 @@ def train_wfc_classifier(
     )
 
     clf = RandomForestClassifier(
-        n_estimators=200,
+        n_estimators=120,
         max_depth=12,
         min_samples_leaf=2,
         random_state=RANDOM_SEED,
@@ -635,12 +665,13 @@ def train_wfc_classifier(
     }
 
     model_path = MODELS_DIR / "wfc_classifier.joblib"
-    joblib.dump(clf, model_path, compress=3)
+    if save_artifacts:
+        joblib.dump(clf, model_path, compress=3)
 
-    return {
+    report = {
         "algorithm": "RandomForestClassifier",
         "artifact": f"models/{model_path.name}",
-        "dataset_rows": int(len(df)),
+        "dataset_rows": int(len(rows)),
         "train_samples": int(len(X_train)),
         "test_samples": int(len(X_test)),
         "classes": list(clf.classes_),
@@ -651,6 +682,7 @@ def train_wfc_classifier(
             "f1_macro": round(f1, 4),
         },
     }
+    return clf, report
 
 
 # ---------------------------------------------------------------------------
@@ -667,7 +699,7 @@ CLUSTER_FEATURES = [
 
 def build_clustering_dataset(
     seed_cafes: List[Dict[str, Any]], rng: np.random.Generator
-) -> pd.DataFrame:
+) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
 
     # Three distinct Semarang cafe archetypes so clusters are semantically crisp
@@ -713,7 +745,8 @@ def build_clustering_dataset(
             }
         )
 
-    return pd.DataFrame(rows).sample(frac=1.0, random_state=RANDOM_SEED).reset_index(drop=True)
+    order = rng.permutation(len(rows))
+    return [rows[int(idx)] for idx in order]
 
 
 def _map_cluster_labels(centroids_orig: np.ndarray) -> Dict[int, str]:
@@ -742,12 +775,15 @@ def _map_cluster_labels(centroids_orig: np.ndarray) -> Dict[int, str]:
 
 
 def train_clustering_model(
-    seed_cafes: List[Dict[str, Any]], rng: np.random.Generator
-) -> Dict[str, Any]:
-    df = build_clustering_dataset(seed_cafes, rng)
-    df.to_csv(DATA_DIR / "cafe_clustering_dataset.csv", index=False)
+    seed_cafes: List[Dict[str, Any]],
+    rng: np.random.Generator,
+    save_artifacts: bool = True,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    rows = build_clustering_dataset(seed_cafes, rng)
+    if save_artifacts:
+        _write_csv(DATA_DIR / "cafe_clustering_dataset.csv", rows, CLUSTER_FEATURES)
 
-    X = df[CLUSTER_FEATURES]
+    X = np.array([[r[feat] for feat in CLUSTER_FEATURES] for r in rows], dtype=float)
     pipeline = Pipeline(
         [
             ("scaler", StandardScaler()),
@@ -778,12 +814,13 @@ def train_clustering_model(
         "centroids": centroid_summary,
     }
     model_path = MODELS_DIR / "cafe_cluster_pipeline.joblib"
-    joblib.dump(artifact_payload, model_path, compress=3)
+    if save_artifacts:
+        joblib.dump(artifact_payload, model_path, compress=3)
 
-    return {
+    report = {
         "algorithm": "StandardScaler + KMeans(n_clusters=3)",
         "artifact": f"models/{model_path.name}",
-        "dataset_rows": int(len(df)),
+        "dataset_rows": int(len(rows)),
         "features": CLUSTER_FEATURES,
         "cluster_labels": {str(k): v for k, v in label_map.items()},
         "centroids": centroid_summary,
@@ -791,6 +828,7 @@ def train_clustering_model(
             "silhouette_score": round(sil_score, 4),
         },
     }
+    return artifact_payload, report
 
 
 # ---------------------------------------------------------------------------
@@ -804,7 +842,7 @@ BEST_TIME_FEATURES = [
 ]
 
 
-def build_best_time_dataset(rng: np.random.Generator) -> pd.DataFrame:
+def build_best_time_dataset(rng: np.random.Generator) -> List[Dict[str, Any]]:
     """Generate hourly Semarang cafe crowd & Wi-Fi congestion patterns (hours 7..23)."""
     base_speeds = [15, 25, 35, 50, 65, 80, 100, 120, 150]
     rows: List[Dict[str, Any]] = []
@@ -858,16 +896,24 @@ def build_best_time_dataset(rng: np.random.Generator) -> pd.DataFrame:
                     }
                 )
 
-    return pd.DataFrame(rows)
+    return rows
 
 
-def train_best_time_model(rng: np.random.Generator) -> Dict[str, Any]:
-    df = build_best_time_dataset(rng)
-    df.to_csv(DATA_DIR / "best_time_regression_dataset.csv", index=False)
+def train_best_time_model(
+    rng: np.random.Generator,
+    save_artifacts: bool = True,
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    rows = build_best_time_dataset(rng)
+    if save_artifacts:
+        _write_csv(
+            DATA_DIR / "best_time_regression_dataset.csv",
+            rows,
+            BEST_TIME_FEATURES + ["predicted_mbps", "crowd_score"],
+        )
 
-    X = df[BEST_TIME_FEATURES]
-    y_mbps = df["predicted_mbps"]
-    y_crowd = df["crowd_score"]
+    X = np.array([[r[feat] for feat in BEST_TIME_FEATURES] for r in rows], dtype=float)
+    y_mbps = np.array([r["predicted_mbps"] for r in rows], dtype=float)
+    y_crowd = np.array([r["crowd_score"] for r in rows], dtype=float)
 
     X_train, X_test, ym_train, ym_test, yc_train, yc_test = train_test_split(
         X,
@@ -878,12 +924,12 @@ def train_best_time_model(rng: np.random.Generator) -> Dict[str, Any]:
     )
 
     mbps_reg = RandomForestRegressor(
-        n_estimators=200,
+        n_estimators=120,
         max_depth=14,
         random_state=RANDOM_SEED,
     )
     crowd_reg = RandomForestRegressor(
-        n_estimators=200,
+        n_estimators=120,
         max_depth=14,
         random_state=RANDOM_SEED,
     )
@@ -904,12 +950,13 @@ def train_best_time_model(rng: np.random.Generator) -> Dict[str, Any]:
         "feature_names": BEST_TIME_FEATURES,
     }
     model_path = MODELS_DIR / "best_time_regressor.joblib"
-    joblib.dump(artifact_payload, model_path, compress=3)
+    if save_artifacts:
+        joblib.dump(artifact_payload, model_path, compress=3)
 
-    return {
+    report = {
         "algorithm": "RandomForestRegressor (dual-target: predicted_mbps & crowd_score)",
         "artifact": f"models/{model_path.name}",
-        "dataset_rows": int(len(df)),
+        "dataset_rows": int(len(rows)),
         "train_samples": int(len(X_train)),
         "test_samples": int(len(X_test)),
         "features": BEST_TIME_FEATURES,
@@ -921,6 +968,42 @@ def train_best_time_model(rng: np.random.Generator) -> Dict[str, Any]:
             "mae": round((mbps_mae + crowd_mae) / 2.0, 4),
             "r2_score": round((mbps_r2 + crowd_r2) / 2.0, 4),
         },
+    }
+    return artifact_payload, report
+
+
+def train_models_in_memory(
+    seed_cafes: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Train all 4 models entirely in memory (safe for read-only serverless hosts)."""
+    rng = np.random.default_rng(RANDOM_SEED)
+    cafes = extract_seed_cafes() if seed_cafes is None else seed_cafes
+
+    sentiment_model, sentiment_report = train_sentiment_model(save_artifacts=False)
+    wfc_model, wfc_report = train_wfc_classifier(cafes, rng, save_artifacts=False)
+    cluster_bundle, cluster_report = train_clustering_model(
+        cafes, rng, save_artifacts=False
+    )
+    best_time_bundle, best_time_report = train_best_time_model(
+        rng, save_artifacts=False
+    )
+
+    evaluation_report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "seed_cafes_extracted": len(cafes),
+        "models": {
+            "sentiment": sentiment_report,
+            "wfc_class": wfc_report,
+            "cluster": cluster_report,
+            "best_time": best_time_report,
+        },
+    }
+    return {
+        "sentiment_model": sentiment_model,
+        "wfc_model": wfc_model,
+        "cluster_bundle": cluster_bundle,
+        "best_time_bundle": best_time_bundle,
+        "evaluation_report": evaluation_report,
     }
 
 
@@ -938,25 +1021,25 @@ def main() -> None:
             "using built-in Semarang synthetic fallback dataset"
         )
 
-    sentiment_report = train_sentiment_model()
+    _, sentiment_report = train_sentiment_model(save_artifacts=True)
     print(
         f"[1/4] Sentiment: accuracy={sentiment_report['metrics']['accuracy']:.4f}, "
         f"f1_macro={sentiment_report['metrics']['f1_macro']:.4f}"
     )
 
-    wfc_report = train_wfc_classifier(seed_cafes, rng)
+    _, wfc_report = train_wfc_classifier(seed_cafes, rng, save_artifacts=True)
     print(
         f"[2/4] WFC Class: accuracy={wfc_report['metrics']['accuracy']:.4f}, "
         f"f1_macro={wfc_report['metrics']['f1_macro']:.4f}"
     )
 
-    cluster_report = train_clustering_model(seed_cafes, rng)
+    _, cluster_report = train_clustering_model(seed_cafes, rng, save_artifacts=True)
     print(
         f"[3/4] Clustering: silhouette_score={cluster_report['metrics']['silhouette_score']:.4f}, "
         f"labels={cluster_report['cluster_labels']}"
     )
 
-    best_time_report = train_best_time_model(rng)
+    _, best_time_report = train_best_time_model(rng, save_artifacts=True)
     print(
         f"[4/4] Best Time: mbps_mae={best_time_report['metrics']['mbps_mae']:.3f}, "
         f"mbps_r2={best_time_report['metrics']['mbps_r2']:.4f}, "
