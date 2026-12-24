@@ -117,177 +117,181 @@ void main() {
       expect(find.text('Musholla Tersedia'), findsOneWidget);
       expect(find.text('Buka Rute'), findsOneWidget);
 
-    // Scroll down to verify Community reports section renders
-    await tester.scrollUntilVisible(
-      find.text('Laporan Kondisi Terbaru'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Laporan Kondisi Terbaru'), findsOneWidget);
-  });
+      // Scroll down to verify Community reports section renders
+      await tester.scrollUntilVisible(
+        find.text('Laporan Kondisi Terbaru'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Laporan Kondisi Terbaru'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Empty cover photo, photos, and tagline render cleanly without error', (
-    WidgetTester tester,
-  ) async {
-    const emptyCafe = CafeSpot(
-      id: 'empty-cafe-1',
-      name: 'Kafe Tanpa Foto',
-      slug: 'kafe-tanpa-foto',
-      tagline: '',
-      address: 'Jl. Pandanaran No. 1, Semarang',
-      district: 'Semarang Tengah',
-      city: 'Semarang',
-      latitude: -6.99,
-      longitude: 110.42,
-      distanceMeters: 250,
-      avgWifiDownMbps: 0,
-      avgWifiUpMbps: 0,
-      outletAvailability: OutletAvailability.moderate,
-      noiseLevel: NoiseLevel.moderate,
-      minMenuPriceIdr: 15000,
-      openTime: '08:00',
-      closeTime: '22:00',
-      is24Hours: false,
-      isLateNight: false,
-      hasMusholla: false,
-      hasMeetingRoom: false,
-      hasIndoorAc: true,
-      hasOutdoorArea: false,
-      hasParkingMotor: true,
-      hasParkingCar: false,
-      coverPhotoUrl: '',
-      verifiedCount: 0,
-    );
+  testWidgets(
+    'Empty cover photo, photos, and tagline render cleanly without error',
+    (WidgetTester tester) async {
+      const emptyCafe = CafeSpot(
+        id: 'empty-cafe-1',
+        name: 'Kafe Tanpa Foto',
+        slug: 'kafe-tanpa-foto',
+        tagline: '',
+        address: 'Jl. Pandanaran No. 1, Semarang',
+        district: 'Semarang Tengah',
+        city: 'Semarang',
+        latitude: -6.99,
+        longitude: 110.42,
+        distanceMeters: 250,
+        avgWifiDownMbps: 0,
+        avgWifiUpMbps: 0,
+        outletAvailability: OutletAvailability.moderate,
+        noiseLevel: NoiseLevel.moderate,
+        minMenuPriceIdr: 15000,
+        openTime: '08:00',
+        closeTime: '22:00',
+        is24Hours: false,
+        isLateNight: false,
+        hasMusholla: false,
+        hasMeetingRoom: false,
+        hasIndoorAc: true,
+        hasOutdoorArea: false,
+        hasParkingMotor: true,
+        hasParkingCar: false,
+        coverPhotoUrl: '',
+        verifiedCount: 0,
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              height: 196,
-              child: CafeSummaryCard(cafe: emptyCafe, onTap: () {}),
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                height: 196,
+                child: CafeSummaryCard(cafe: emptyCafe, onTap: () {}),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Kafe Tanpa Foto'), findsOneWidget);
-    expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kafe Tanpa Foto'), findsOneWidget);
+      expect(find.byIcon(Icons.local_cafe_rounded), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
-          home: CafeDetailScreen(
-            cafeId: 'empty-cafe-1',
-            initialCafe: emptyCafe,
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: CafeDetailScreen(
+              cafeId: 'empty-cafe-1',
+              initialCafe: emptyCafe,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Belum ada foto lokasi'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Belum ada foto lokasi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('Search debounce filters results and Reset clears TextField text', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: LokaApp(
-          enableNetworkTiles: false,
-          initialLocation: '/explore',
+  testWidgets(
+    'Search debounce filters results and Reset clears TextField text',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: LokaApp(
+            enableNetworkTiles: false,
+            initialLocation: '/explore',
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final searchField = find.byType(TextField);
-    await tester.enterText(searchField, 'zzznomatch');
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
+      final searchField = find.byType(TextField);
+      await tester.enterText(searchField, 'zzznomatch');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada spot yang cocok'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(searchField).controller?.text,
-      'zzznomatch',
-    );
+      expect(find.text('Tidak ada spot yang cocok'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(searchField).controller?.text,
+        'zzznomatch',
+      );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+      await tester.pumpAndSettle();
 
-    expect(tester.widget<TextField>(searchField).controller?.text, '');
-    expect(find.text('10 spot · Simpang Lima, Semarang'), findsOneWidget);
-  });
+      expect(tester.widget<TextField>(searchField).controller?.text, '');
+      expect(find.text('10 spot · Simpang Lima, Semarang'), findsOneWidget);
+    },
+  );
 
-  testWidgets('SpeedtestScreen auto-fills speedtest results and submits report', (
-    WidgetTester tester,
-  ) async {
-    final mockAuth = MockAuthRepository(
-      initialUser: const LokaUser(
-        id: 'u-1',
-        email: 'tester@loka.id',
-        displayName: 'Budi Tester',
-      ),
-    );
-    final mockReports = MockCafeReportRepository();
+  testWidgets(
+    'SpeedtestScreen auto-fills speedtest results and submits report',
+    (WidgetTester tester) async {
+      final mockAuth = MockAuthRepository(
+        initialUser: const LokaUser(
+          id: 'u-1',
+          email: 'tester@loka.id',
+          displayName: 'Budi Tester',
+        ),
+      );
+      final mockReports = MockCafeReportRepository();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(mockAuth),
-          cafeReportRepositoryProvider.overrideWithValue(mockReports),
-          wifiSpeedtestServiceProvider.overrideWithValue(
-            _FakeWifiSpeedtestService(),
-          ),
-          networkConnectionServiceProvider.overrideWithValue(
-            _FakeNetworkConnectionService(ConnectionKind.unknown),
-          ),
-          ispInfoServiceProvider.overrideWithValue(_FakeIspInfoService()),
-        ],
-        child: const MaterialApp(home: SpeedtestScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(mockAuth),
+            cafeReportRepositoryProvider.overrideWithValue(mockReports),
+            wifiSpeedtestServiceProvider.overrideWithValue(
+              _FakeWifiSpeedtestService(),
+            ),
+            networkConnectionServiceProvider.overrideWithValue(
+              _FakeNetworkConnectionService(ConnectionKind.unknown),
+            ),
+            ispInfoServiceProvider.overrideWithValue(_FakeIspInfoService()),
+          ],
+          child: const MaterialApp(home: SpeedtestScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Profile card is separated from SpeedtestScreen
-    expect(find.text('Budi Tester'), findsNothing);
-    // Ensure zero simulation labels are rendered
-    expect(find.text('SIMULASI'), findsNothing);
-    expect(find.textContaining('Simulasi'), findsNothing);
-    expect(find.byType(LokaSpeedGauge), findsOneWidget);
+      // Profile card is separated from SpeedtestScreen
+      expect(find.text('Budi Tester'), findsNothing);
+      // Ensure zero simulation labels are rendered
+      expect(find.text('SIMULASI'), findsNothing);
+      expect(find.textContaining('Simulasi'), findsNothing);
+      expect(find.byType(LokaSpeedGauge), findsOneWidget);
 
-    final startBtn = find.text('Mulai Speedtest Otomatis');
-    await tester.ensureVisible(startBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(startBtn);
-    await tester.pumpAndSettle();
+      final startBtn = find.text('Mulai Speedtest Otomatis');
+      await tester.ensureVisible(startBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(startBtn);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Terisi otomatis dari Speedtest'), findsOneWidget);
-    expect(find.text('SIMULASI'), findsNothing);
-    expect(find.textContaining('Simulasi'), findsNothing);
-    expect(find.text('88.4'), findsOneWidget);
-    expect(find.text('42.7'), findsOneWidget);
+      expect(find.text('Terisi otomatis dari Speedtest'), findsOneWidget);
+      expect(find.text('SIMULASI'), findsNothing);
+      expect(find.textContaining('Simulasi'), findsNothing);
+      expect(find.text('88.4'), findsOneWidget);
+      expect(find.text('42.7'), findsOneWidget);
 
-    final submitBtn = find.widgetWithText(
-      FilledButton,
-      'Kirim Laporan Kondisi',
-    );
-    await tester.ensureVisible(submitBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(submitBtn);
-    await tester.pumpAndSettle();
+      final submitBtn = find.widgetWithText(
+        FilledButton,
+        'Kirim Laporan Kondisi',
+      );
+      await tester.ensureVisible(submitBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
 
-    expect(mockReports.submittedReports.length, 1);
-    final submitted = mockReports.submittedReports.single;
-    expect(submitted.input.wifiDownMbps, 88.4);
-    expect(submitted.input.wifiUpMbps, 42.7);
-    expect(submitted.user.displayName, 'Budi Tester');
+      expect(mockReports.submittedReports.length, 1);
+      final submitted = mockReports.submittedReports.single;
+      expect(submitted.input.wifiDownMbps, 88.4);
+      expect(submitted.input.wifiUpMbps, 42.7);
+      expect(submitted.user.displayName, 'Budi Tester');
 
-    mockAuth.dispose();
-  });
+      mockAuth.dispose();
+    },
+  );
 
   testWidgets(
     'AuthScreen shows confirmation banner and resends confirmation email',
@@ -490,26 +494,22 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Navigation bar shows 5 separated tabs in order',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: LokaApp(
-            enableNetworkTiles: false,
-            initialLocation: '/explore',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('Navigation bar shows 5 separated tabs in order', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: LokaApp(enableNetworkTiles: false, initialLocation: '/explore'),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.text('Jelajah'), findsOneWidget);
-      expect(find.text('Speedtest'), findsOneWidget);
-      expect(find.text('Koleksi'), findsOneWidget);
-      expect(find.text('Kontribusi'), findsOneWidget);
-      expect(find.text('Profil'), findsOneWidget);
-    },
-  );
+    expect(find.text('Jelajah'), findsOneWidget);
+    expect(find.text('Speedtest'), findsOneWidget);
+    expect(find.text('Koleksi'), findsOneWidget);
+    expect(find.text('Kontribusi'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+  });
 
   testWidgets(
     'SplashScreen renders branding and navigates to Explore on button tap',
@@ -575,10 +575,7 @@ void main() {
       final savedReviews = await mockReviews.fetchReviewsByUser('u-1');
       expect(savedReviews.length, 1);
       expect(savedReviews.single.rating, 5);
-      expect(
-        find.text('Nyaman banget buat kerja seharian!'),
-        findsWidgets,
-      );
+      expect(find.text('Nyaman banget buat kerja seharian!'), findsWidgets);
 
       mockAuth.dispose();
     },
@@ -614,55 +611,54 @@ void main() {
     },
   );
 
-  testWidgets(
-    'ProfileScreen displays logged-in profile and stats separately',
-    (WidgetTester tester) async {
-      final mockAuth = MockAuthRepository(
-        initialUser: const LokaUser(
-          id: 'u-1',
-          email: 'budi@loka.id',
-          displayName: 'Budi Tester',
+  testWidgets('ProfileScreen displays logged-in profile and stats separately', (
+    WidgetTester tester,
+  ) async {
+    final mockAuth = MockAuthRepository(
+      initialUser: const LokaUser(
+        id: 'u-1',
+        email: 'budi@loka.id',
+        displayName: 'Budi Tester',
+      ),
+    );
+    final mockCollections = MockCollectionsRepository(
+      initialCollections: [
+        SpotCollection(
+          id: 'col-1',
+          userId: 'u-1',
+          title: 'Favorit WFC',
+          createdAt: DateTime(2026, 12, 21),
         ),
-      );
-      final mockCollections = MockCollectionsRepository(
-        initialCollections: [
-          SpotCollection(
-            id: 'col-1',
-            userId: 'u-1',
-            title: 'Favorit WFC',
-            createdAt: DateTime(2026, 12, 21),
-          ),
+      ],
+    );
+    final mockReviews = MockCafeReviewRepository();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(mockAuth),
+          collectionsRepositoryProvider.overrideWithValue(mockCollections),
+          cafeReviewRepositoryProvider.overrideWithValue(mockReviews),
         ],
-      );
-      final mockReviews = MockCafeReviewRepository();
+        child: const MaterialApp(home: ProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(mockAuth),
-            collectionsRepositoryProvider.overrideWithValue(mockCollections),
-            cafeReviewRepositoryProvider.overrideWithValue(mockReviews),
-          ],
-          child: const MaterialApp(home: ProfileScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+    expect(find.text('Budi Tester'), findsOneWidget);
+    expect(find.text('budi@loka.id'), findsOneWidget);
+    expect(find.text('Kontributor WFC'), findsOneWidget);
+    expect(find.text('Koleksi Spot'), findsOneWidget);
+    expect(find.text('Kafe Dinilai'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Keluar'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Keluar'), findsOneWidget);
 
-      expect(find.text('Budi Tester'), findsOneWidget);
-      expect(find.text('budi@loka.id'), findsOneWidget);
-      expect(find.text('Kontributor WFC'), findsOneWidget);
-      expect(find.text('Koleksi Spot'), findsOneWidget);
-      expect(find.text('Kafe Dinilai'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Keluar'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Keluar'), findsOneWidget);
-
-      mockAuth.dispose();
-    },
-  );
+    mockAuth.dispose();
+  });
 
   testWidgets(
     'LokaMapView shows coffee-cup icons when zoomed out and reveals cafe names on zoom in',
@@ -789,9 +785,7 @@ void main() {
 
       expect(find.text('Biznet Networks · Semarang'), findsOneWidget);
       expect(
-        find.text(
-          'Diukur via Data Seluler · pastikan angka sesuai Wi-Fi kafe',
-        ),
+        find.text('Diukur via Data Seluler · pastikan angka sesuai Wi-Fi kafe'),
         findsOneWidget,
       );
 

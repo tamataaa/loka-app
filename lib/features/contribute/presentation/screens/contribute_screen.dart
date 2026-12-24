@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:loka/app/theme/loka_tokens.dart';
 import 'package:loka/core/ml/cafe_photo_classifier.dart';
+import 'package:loka/core/ml/loka_ml_api_service.dart';
 import 'package:loka/features/auth/presentation/providers/auth_provider.dart';
 import 'package:loka/features/collections/presentation/providers/collections_provider.dart';
 import 'package:loka/features/contribute/data/cafe_review_repository.dart';
@@ -35,6 +36,10 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
   String? _existingPhotoUrl;
   CafePhotoClassification? _photoClassification;
   String? _selectedPhotoCategory;
+  Timer? _sentimentDebounce;
+  MlSentimentResult? _sentimentResult;
+  bool _isAnalyzingSentiment = false;
+  int _sentimentRequestSeq = 0;
   String? _prefilledForKey;
 
   static const _starColor = Color(0xFFD98A1F);
@@ -70,8 +75,37 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
 
   @override
   void dispose() {
+    _sentimentDebounce?.cancel();
     _reviewController.dispose();
     super.dispose();
+  }
+
+  void _onReviewTextChanged(String text) {
+    _sentimentDebounce?.cancel();
+    final trimmed = text.trim();
+    if (trimmed.length < 10) {
+      if (_sentimentResult != null || _isAnalyzingSentiment) {
+        setState(() {
+          _sentimentResult = null;
+          _isAnalyzingSentiment = false;
+        });
+      }
+      return;
+    }
+
+    final reqSeq = ++_sentimentRequestSeq;
+    _sentimentDebounce = Timer(const Duration(milliseconds: 600), () async {
+      if (!mounted || reqSeq != _sentimentRequestSeq) return;
+      setState(() => _isAnalyzingSentiment = true);
+      final result = await ref
+          .read(lokaMlApiServiceProvider)
+          .predictSentiment(trimmed);
+      if (!mounted || reqSeq != _sentimentRequestSeq) return;
+      setState(() {
+        _sentimentResult = result;
+        _isAnalyzingSentiment = false;
+      });
+    });
   }
 
   void _showSnack(String message, {bool isError = false}) {
@@ -104,6 +138,9 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
       _photoClassification = null;
       _isClassifyingPhoto = false;
       _pickedPhoto = null;
+      _sentimentDebounce?.cancel();
+      _sentimentResult = null;
+      _isAnalyzingSentiment = false;
     } else {
       _selectedRating = 0;
       _reviewController.clear();
@@ -112,6 +149,9 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
       _photoClassification = null;
       _isClassifyingPhoto = false;
       _pickedPhoto = null;
+      _sentimentDebounce?.cancel();
+      _sentimentResult = null;
+      _isAnalyzingSentiment = false;
     }
   }
 
@@ -659,6 +699,7 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                     TextField(
                       controller: _reviewController,
                       maxLines: 3,
+                      onChanged: _onReviewTextChanged,
                       decoration: InputDecoration(
                         labelText: 'Ulasan kunjungan (opsional)',
                         hintText: 'Tulis ulasan singkat...',
@@ -685,6 +726,83 @@ class _ContributeScreenState extends ConsumerState<ContributeScreen> {
                         ),
                       ),
                     ),
+                    if (_isAnalyzingSentiment) ...[
+                      const SizedBox(height: LokaSpacing.xs),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Menganalisis sentimen...',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else if (_sentimentResult != null) ...[
+                      const SizedBox(height: LokaSpacing.xs),
+                      Builder(
+                        builder: (context) {
+                          final sent = _sentimentResult!;
+                          final (Color fg, Color bg, IconData icon) =
+                              switch (sent.sentiment) {
+                                'Positif' => (
+                                  semantic.good,
+                                  semantic.goodContainer,
+                                  Icons.sentiment_satisfied_alt_rounded,
+                                ),
+                                'Negatif' => (
+                                  semantic.poor,
+                                  semantic.poorContainer,
+                                  Icons.sentiment_dissatisfied_rounded,
+                                ),
+                                _ => (
+                                  theme.colorScheme.onSurfaceVariant,
+                                  theme.colorScheme.surfaceContainer,
+                                  Icons.sentiment_neutral_rounded,
+                                ),
+                              };
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(
+                                LokaRadii.pill,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(icon, size: 15, color: fg),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Sentimen Ulasan: ${sent.sentiment} (${sent.confidencePercent}%)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: fg,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                     const SizedBox(height: LokaSpacing.md),
                     Text(
                       'Foto Suasana Kafe (opsional)',

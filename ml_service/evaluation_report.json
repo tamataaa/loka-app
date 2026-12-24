@@ -1,0 +1,151 @@
+{
+  "generated_at": "2026-12-24T20:16:11.147593+00:00",
+  "seed_cafes_extracted": 57,
+  "models": {
+    "sentiment": {
+      "algorithm": "TfidfVectorizer(ngram_range=(1,2)) + LogisticRegression",
+      "artifact": "models/sentiment_pipeline.joblib",
+      "dataset_rows": 300,
+      "train_samples": 240,
+      "test_samples": 60,
+      "classes": [
+        "Negatif",
+        "Netral",
+        "Positif"
+      ],
+      "metrics": {
+        "accuracy": 1.0,
+        "f1_macro": 1.0
+      },
+      "classification_report": {
+        "Negatif": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 20.0
+        },
+        "Netral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 20.0
+        },
+        "Positif": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 20.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 60.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 60.0
+        }
+      }
+    },
+    "wfc_class": {
+      "algorithm": "RandomForestClassifier",
+      "artifact": "models/wfc_classifier.joblib",
+      "dataset_rows": 477,
+      "train_samples": 381,
+      "test_samples": 96,
+      "classes": [
+        "Cocok Nugas",
+        "Ideal Meeting",
+        "Nongkrong Santai"
+      ],
+      "features": [
+        "download_mbps",
+        "upload_mbps",
+        "ping_ms",
+        "outlet_score",
+        "noise_level",
+        "rating"
+      ],
+      "feature_importances": {
+        "download_mbps": 0.3414,
+        "upload_mbps": 0.2421,
+        "ping_ms": 0.1616,
+        "outlet_score": 0.1116,
+        "noise_level": 0.1075,
+        "rating": 0.0359
+      },
+      "metrics": {
+        "accuracy": 0.9896,
+        "f1_macro": 0.9899
+      }
+    },
+    "cluster": {
+      "algorithm": "StandardScaler + KMeans(n_clusters=3)",
+      "artifact": "models/cafe_cluster_pipeline.joblib",
+      "dataset_rows": 237,
+      "features": [
+        "download_mbps",
+        "outlet_score",
+        "noise_level",
+        "price_level",
+        "rating"
+      ],
+      "cluster_labels": {
+        "0": "Hardcore WFC",
+        "2": "Meeting & Santai",
+        "1": "Nongkrong Hemat"
+      },
+      "centroids": {
+        "Hardcore WFC": {
+          "download_mbps": 108.48,
+          "outlet_score": 4.53,
+          "noise_level": 1.72,
+          "price_level": 2.0,
+          "rating": 4.61
+        },
+        "Meeting & Santai": {
+          "download_mbps": 61.6,
+          "outlet_score": 3.21,
+          "noise_level": 2.95,
+          "price_level": 2.9,
+          "rating": 4.66
+        },
+        "Nongkrong Hemat": {
+          "download_mbps": 24.64,
+          "outlet_score": 2.48,
+          "noise_level": 3.7,
+          "price_level": 1.55,
+          "rating": 3.89
+        }
+      },
+      "metrics": {
+        "silhouette_score": 0.4906
+      }
+    },
+    "best_time": {
+      "algorithm": "RandomForestRegressor (dual-target: predicted_mbps & crowd_score)",
+      "artifact": "models/best_time_regressor.joblib",
+      "dataset_rows": 1071,
+      "train_samples": 856,
+      "test_samples": 215,
+      "features": [
+        "base_download_mbps",
+        "day_of_week",
+        "hour",
+        "is_weekend"
+      ],
+      "metrics": {
+        "mbps_mae": 1.4491,
+        "mbps_r2": 0.9956,
+        "crowd_mae": 1.9569,
+        "crowd_r2": 0.9884,
+        "mae": 1.703,
+        "r2_score": 0.992
+      }
+    }
+  }
+}

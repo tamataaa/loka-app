@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:loka/app/theme/loka_tokens.dart';
 import 'package:loka/core/utils/formatters.dart';
 import 'package:loka/core/widgets/skeleton_loader.dart';
+import 'package:loka/features/cafe_detail/presentation/widgets/cafe_ml_insights_card.dart';
 import 'package:loka/features/cafe_detail/presentation/widgets/wfc_telemetry_section.dart';
 import 'package:loka/features/cafe_detail/presentation/widgets/workspace_gallery.dart';
 import 'package:loka/features/collections/presentation/providers/collections_provider.dart';
@@ -251,6 +252,11 @@ class _CafeDetailBody extends ConsumerWidget {
 
           // Objective WFC Telemetry & Musholla/Facilities
           WfcTelemetrySection(cafe: cafe),
+
+          const SizedBox(height: LokaSpacing.md),
+
+          // ML Insights: WFC class, cluster archetype & hourly best-time prediction
+          CafeMlInsightsCard(cafe: cafe),
 
           const SizedBox(height: LokaSpacing.md),
 
