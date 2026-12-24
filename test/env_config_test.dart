@@ -25,4 +25,19 @@ SUPABASE_ANON_KEY= sb_publishable_test_key
 
     expect(EnvConfig.isSupabaseConfigured, isFalse);
   });
+
+  test('EnvConfig reads ML_SERVICE_URL and trims trailing slashes', () {
+    dotenv.loadFromString(
+      envString: 'ML_SERVICE_URL= https://loka-ml-service.onrender.com/// ',
+    );
+
+    expect(EnvConfig.mlServiceUrl, 'https://loka-ml-service.onrender.com');
+    expect(EnvConfig.mlApiBaseUrl, 'https://loka-ml-service.onrender.com');
+  });
+
+  test('EnvConfig falls back to legacy ML_API_BASE_URL', () {
+    dotenv.loadFromString(envString: 'ML_API_BASE_URL=http://192.168.1.10:8000/');
+
+    expect(EnvConfig.mlServiceUrl, 'http://192.168.1.10:8000');
+  });
 }

@@ -55,7 +55,7 @@
   4. **Prediksi Jam Terbaik WFC** — Dual `RandomForestRegressor` (`1.071` baris jam `07:00–23:00`; `predicted_mbps` MAE `1.4491` / R² `0.9956`, `crowd_score` MAE `1.9569` / R² `0.9884`) → `POST /ml/best-time`.
   - Endpoint utilitas: `GET /health`, `GET /ml/metrics`, dan dokumentasi interaktif Swagger di `/docs`.
 - **Integrasi Flutter ↔ FastAPI ML**:
-  - `LokaMlApiService` (`lib/core/ml/loka_ml_api_service.dart`) dan `EnvConfig.mlApiBaseUrl` (default `http://10.0.2.2:8000` di Android Emulator, `http://127.0.0.1:8000` di Web/Desktop, mendukung override via `.env` atau `--dart-define=ML_API_BASE_URL`).
+  - `LokaMlApiService` (`lib/core/ml/loka_ml_api_service.dart`) dan `EnvConfig.mlServiceUrl` (membaca `ML_SERVICE_URL` dengan kompatibilitas fallback `ML_API_BASE_URL`; default lokal `http://10.0.2.2:8000` di Android Emulator, `http://127.0.0.1:8000` di Web/Desktop, mendukung cloud Render.com dengan timeout 25 detik dan `warmUp()` non-blocking ke `/health`).
   - Kartu **Analitik AI & Jam Terbaik WFC** (`CafeMlInsightsCard`) di halaman Detail Kafe: badge Kelas WFC & Karakter Kafe, pemilih hari (`Sen`–`Min`), 3 jam terbaik, grafik 15 batang per jam (`08:00–22:00`), dan ringkasan Bahasa Indonesia (otomatis tersembunyi jika server offline).
   - Analisis **Sentimen Ulasan Live** (*debounced 600 ms*) di halaman Kontribusi & Rating saat pengguna mengetik ulasan (≥ 10 karakter).
 
@@ -86,7 +86,7 @@ loka/
 ├── lib/
 │   ├── app/                  # Konfigurasi app, router, floating shell, theme & tokens
 │   ├── core/
-│   │   ├── config/           # EnvConfig (Supabase & ML_API_BASE_URL)
+│   │   ├── config/           # EnvConfig (Supabase & ML_SERVICE_URL)
 │   │   ├── ml/               # CafePhotoClassifier (ML Kit) & LokaMlApiService (FastAPI)
 │   │   └── ...               # Util formatters/geo & widget bersama (CafePhotoView)
 │   └── features/
@@ -104,12 +104,12 @@ loka/
 │   ├── main.py               # Aplikasi FastAPI + CORS + lifespan loader + REST endpoints
 │   ├── requirements.txt      # Dependensi Python backend ML
 │   ├── schemas.py            # Model request & response Pydantic
-│   ├── test_api.py           # Pengujian endpoint FastAPI (7 tes pytest)
+│   ├── test_api.py           # Pengujian endpoint FastAPI (8 tes pytest)
 │   └── train_all.py          # Script training semua 4 model + evaluasi
 ├── supabase/
 │   ├── migrations/           # Migrasi SQL berurutan 0001 – 0010
 │   └── seed.sql              # Seed 57 spot kafe aktif Kota Semarang
-└── test/                     # Unit & widget tests (54 tes pada 10 file)
+└── test/                     # Unit & widget tests (57 tes pada 10 file)
 ```
 
 ---
@@ -123,7 +123,7 @@ Copy-Item .env.example .env
 ```
 - Kosongkan nilainya jika ingin menjalankan aplikasi dengan **Data Seed lokal** (`MockCafeRepository`).
 - Isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (atau `SUPABASE_PUBLISHABLE_KEY`) untuk terhubung ke project Supabase asli.
-- (Opsional) Isi `ML_API_BASE_URL` untuk mengubah alamat server ML (misalnya `http://<IP-LAN>:8000` saat menguji di perangkat fisik). Secara default, Android Emulator menggunakan `http://10.0.2.2:8000` dan Web/Desktop menggunakan `http://127.0.0.1:8000`.
+- Isi `ML_SERVICE_URL` (mis. `https://loka-ml-service.onrender.com` untuk backend cloud Render, atau `http://<IP-LAN>:8000` untuk perangkat fisik). Jika dikosongkan, Android Emulator memakai `http://10.0.2.2:8000` dan Web/Desktop memakai `http://127.0.0.1:8000`.
 
 ### 2. Install Dependensi & Jalankan
 ```bash
@@ -170,18 +170,24 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 Buka dokumentasi interaktif Swagger di `http://localhost:8000/docs` atau cek kesehatan server di `http://localhost:8000/health`.
 
+### 5. Deploy Backend ML ke Render.com (Free Tier)
+Proyek sudah dilengkapi Blueprint [`render.yaml`](render.yaml) (region `singapore`, `rootDir: ml_service`, `PYTHON_VERSION=3.11.9`, health check `/health`):
+1. Hubungkan repository GitHub ini di [Render Dashboard](https://dashboard.render.com/) melalui **New → Blueprint**.
+2. Render akan otomatis membuat service `loka-ml-service`, memasang dependensi, melatih ulang 4 model (`train_all.py`), dan menjalankan `uvicorn`.
+3. Setelah status **Live**, salin URL service (mis. `https://loka-ml-service.onrender.com`) ke `ML_SERVICE_URL` di `.env` atau `--dart-define=ML_SERVICE_URL=...`.
+
 ---
 
 ## Verifikasi & Pengujian
 
-Jalankan analisis statis dan seluruh suite pengujian Flutter (`54` tes pada 10 file: `cafe_photo_resolver_test.dart`, `env_config_test.dart`, `location_provider_test.dart`, `loka_ml_api_test.dart`, `review_photo_test.dart`, `route_service_test.dart`, `viewport_390x844_test.dart`, `wfc_filter_test.dart`, `widget_test.dart`, dan `wifi_speedtest_test.dart`):
+Jalankan analisis statis dan seluruh suite pengujian Flutter (`57` tes pada 10 file: `cafe_photo_resolver_test.dart`, `env_config_test.dart`, `location_provider_test.dart`, `loka_ml_api_test.dart`, `review_photo_test.dart`, `route_service_test.dart`, `viewport_390x844_test.dart`, `wfc_filter_test.dart`, `widget_test.dart`, dan `wifi_speedtest_test.dart`):
 
 ```bash
 flutter analyze
 flutter test
 ```
 
-Jalankan pengujian endpoint backend ML FastAPI (`7` tes `pytest` di dalam folder `ml_service/`):
+Jalankan pengujian endpoint backend ML FastAPI (`8` tes `pytest` di dalam folder `ml_service/`):
 
 ```powershell
 cd ml_service

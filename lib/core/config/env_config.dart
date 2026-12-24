@@ -18,6 +18,9 @@ class EnvConfig {
   static const String _defineLegacyAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
   );
+  static const String _defineMlServiceUrl = String.fromEnvironment(
+    'ML_SERVICE_URL',
+  );
   static const String _defineMlApiBaseUrl = String.fromEnvironment(
     'ML_API_BASE_URL',
   );
@@ -58,20 +61,32 @@ class EnvConfig {
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
   /// Base URL for the optional FastAPI ML backend (`ml_service/`).
-  /// Defaults to `http://10.0.2.2:8000` on Android emulators and
-  /// `http://127.0.0.1:8000` on Web/desktop/iOS simulators.
-  static String get mlApiBaseUrl {
-    final raw = _defineMlApiBaseUrl.trim().isNotEmpty
-        ? _defineMlApiBaseUrl.trim()
-        : _readEnv('ML_API_BASE_URL');
-    if (raw.isNotEmpty) {
-      return raw.replaceFirst(RegExp(r'/+$'), '');
+  /// Priority:
+  /// 1. `--dart-define=ML_SERVICE_URL` / `--dart-define=ML_API_BASE_URL`
+  /// 2. `.env` `ML_SERVICE_URL` / `ML_API_BASE_URL`
+  /// 3. Platform local default (`http://10.0.2.2:8000` on Android emulators,
+  ///    `http://127.0.0.1:8000` on Web/desktop/iOS simulators).
+  static String get mlServiceUrl {
+    final candidates = [
+      _defineMlServiceUrl,
+      _defineMlApiBaseUrl,
+      _readEnv('ML_SERVICE_URL'),
+      _readEnv('ML_API_BASE_URL'),
+    ];
+    for (final candidate in candidates) {
+      final normalized = candidate.trim().replaceFirst(RegExp(r'/+$'), '');
+      if (normalized.isNotEmpty) {
+        return normalized;
+      }
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
     }
     return 'http://127.0.0.1:8000';
   }
+
+  /// Alias for [mlServiceUrl] preserved for backwards compatibility.
+  static String get mlApiBaseUrl => mlServiceUrl;
 
   /// Default map focus: Simpang Lima, Kota Semarang.
   static const double defaultLatitude = -6.9932;

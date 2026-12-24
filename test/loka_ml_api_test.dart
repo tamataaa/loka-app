@@ -202,6 +202,33 @@ void main() {
     );
   });
 
+  test('LokaMlApiService uses 25s timeout, trims trailing slash, and warmUp calls /health', () async {
+    final defaultService = LokaMlApiService();
+    expect(defaultService.timeout, const Duration(seconds: 25));
+
+    String? seenPath;
+    String? seenMethod;
+    final warmService = LokaMlApiService(
+      client: _MockMlHttpClient((req) async {
+        seenMethod = req.method;
+        seenPath = req.url.toString();
+        return http.Response('{"status":"ok"}', 200);
+      }),
+      baseUrl: 'https://loka-ml-service.onrender.com/// ',
+    );
+
+    expect(warmService.baseUrl, 'https://loka-ml-service.onrender.com');
+    expect(await warmService.warmUp(), isTrue);
+    expect(seenMethod, 'GET');
+    expect(seenPath, 'https://loka-ml-service.onrender.com/health');
+
+    final errorWarmService = LokaMlApiService(
+      client: _MockMlHttpClient((_) async => http.Response('sleeping', 503)),
+      baseUrl: 'https://loka-ml-service.onrender.com',
+    );
+    expect(await errorWarmService.warmUp(), isFalse);
+  });
+
   testWidgets('CafeDetailScreen renders ML insights card and switches days at 390x844', (
     WidgetTester tester,
   ) async {

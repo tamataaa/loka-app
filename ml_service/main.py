@@ -96,7 +96,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -112,6 +112,16 @@ def _compute_wfc_score(payload: WfcClassRequest) -> int:
     rating_points = (payload.rating / 5.0) * 10.0
     raw = wifi_score + upload_score + (10.0 - ping_penalty) + outlet_points + quiet_points + rating_points
     return int(round(max(0.0, min(100.0, raw))))
+
+
+@app.get("/")
+def root() -> Dict[str, str]:
+    return {
+        "service": "loka-ml-service",
+        "status": "ok",
+        "health": "/health",
+        "docs": "/docs",
+    }
 
 
 @app.get("/health", response_model=HealthResponse)

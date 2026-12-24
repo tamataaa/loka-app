@@ -1,15 +1,27 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from main import app
+from train_all import extract_seed_cafes
 
 
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as test_client:
         yield test_client
+
+
+def test_root_and_seed_fallback(client: TestClient) -> None:
+    res = client.get("/")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["service"] == "loka-ml-service"
+    assert body["health"] == "/health"
+    assert extract_seed_cafes(Path("nonexistent_seed_file.sql")) == []
 
 
 def test_health(client: TestClient) -> None:

@@ -177,9 +177,9 @@ class LokaMlApiService {
   LokaMlApiService({
     http.Client? client,
     String? baseUrl,
-    this.timeout = const Duration(seconds: 4),
+    this.timeout = const Duration(seconds: 25),
   }) : _injectedClient = client,
-       _baseUrl = (baseUrl ?? EnvConfig.mlApiBaseUrl).replaceFirst(
+       _baseUrl = (baseUrl ?? EnvConfig.mlServiceUrl).trim().replaceFirst(
          RegExp(r'/+$'),
          '',
        );
@@ -187,6 +187,31 @@ class LokaMlApiService {
   final http.Client? _injectedClient;
   final String _baseUrl;
   final Duration timeout;
+
+  String get baseUrl => _baseUrl;
+
+  /// Non-blocking health check designed for fire-and-forget warmup on app start
+  /// so cloud hosts like Render Free Tier begin waking from cold start early.
+  Future<bool> warmUp() async {
+    final ownsClient = _injectedClient == null;
+    final client = _injectedClient ?? http.Client();
+    try {
+      final uri = Uri.parse('$_baseUrl/health');
+      final response = await client.get(uri).timeout(timeout);
+      final ok = response.statusCode >= 200 && response.statusCode < 300;
+      if (!ok) {
+        debugPrint('[LokaML-API] /health HTTP ${response.statusCode}');
+      }
+      return ok;
+    } catch (e) {
+      debugPrint('[LokaML-API] /health warmUp offline/error: $e');
+      return false;
+    } finally {
+      if (ownsClient) {
+        client.close();
+      }
+    }
+  }
 
   static int outletScoreFor(OutletAvailability level) {
     return switch (level) {

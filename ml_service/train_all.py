@@ -69,10 +69,12 @@ def _split_sql_tuple(tuple_body: str) -> List[str]:
 
 def extract_seed_cafes(seed_sql_path: Path = SEED_SQL_PATH) -> List[Dict[str, Any]]:
     """Extract Semarang cafe rows from supabase/seed.sql if available."""
-    if not seed_sql_path.exists():
+    try:
+        if not seed_sql_path.exists():
+            return []
+        raw = seed_sql_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
         return []
-
-    raw = seed_sql_path.read_text(encoding="utf-8", errors="ignore")
     marker = "VALUES"
     idx = raw.find(marker)
     if idx == -1:
@@ -488,7 +490,7 @@ def train_sentiment_model() -> Dict[str, Any]:
     cls_report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
 
     model_path = MODELS_DIR / "sentiment_pipeline.joblib"
-    joblib.dump(pipeline, model_path)
+    joblib.dump(pipeline, model_path, compress=3)
 
     return {
         "algorithm": "TfidfVectorizer(ngram_range=(1,2)) + LogisticRegression",
@@ -633,7 +635,7 @@ def train_wfc_classifier(
     }
 
     model_path = MODELS_DIR / "wfc_classifier.joblib"
-    joblib.dump(clf, model_path)
+    joblib.dump(clf, model_path, compress=3)
 
     return {
         "algorithm": "RandomForestClassifier",
@@ -776,7 +778,7 @@ def train_clustering_model(
         "centroids": centroid_summary,
     }
     model_path = MODELS_DIR / "cafe_cluster_pipeline.joblib"
-    joblib.dump(artifact_payload, model_path)
+    joblib.dump(artifact_payload, model_path, compress=3)
 
     return {
         "algorithm": "StandardScaler + KMeans(n_clusters=3)",
@@ -902,7 +904,7 @@ def train_best_time_model(rng: np.random.Generator) -> Dict[str, Any]:
         "feature_names": BEST_TIME_FEATURES,
     }
     model_path = MODELS_DIR / "best_time_regressor.joblib"
-    joblib.dump(artifact_payload, model_path)
+    joblib.dump(artifact_payload, model_path, compress=3)
 
     return {
         "algorithm": "RandomForestRegressor (dual-target: predicted_mbps & crowd_score)",
@@ -928,7 +930,13 @@ def main() -> None:
 
     rng = np.random.default_rng(RANDOM_SEED)
     seed_cafes = extract_seed_cafes()
-    print(f"[LokaML] Extracted {len(seed_cafes)} cafes from {SEED_SQL_PATH}")
+    if seed_cafes:
+        print(f"[LokaML] Extracted {len(seed_cafes)} cafes from {SEED_SQL_PATH}")
+    else:
+        print(
+            f"[LokaML] seed.sql not found at {SEED_SQL_PATH}, "
+            "using built-in Semarang synthetic fallback dataset"
+        )
 
     sentiment_report = train_sentiment_model()
     print(
