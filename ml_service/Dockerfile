@@ -1,0 +1,24 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r /app/requirements.txt
+
+RUN useradd -m -u 1000 user \
+    && mkdir -p /app/data /app/models \
+    && chown -R user:user /app
+
+USER user
+COPY --chown=user:user . /app
+
+# Latih seluruh 4 model & buat evaluation_report.json otomatis di server Hugging Face
+RUN python train_all.py
+
+EXPOSE 7860
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7860"]

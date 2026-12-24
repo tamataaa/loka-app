@@ -170,8 +170,15 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 Buka dokumentasi interaktif Swagger di `http://localhost:8000/docs` atau cek kesehatan server di `http://localhost:8000/health`.
 
-### 5. Deploy Backend ML ke Render.com (Free Tier)
-Proyek sudah dilengkapi Blueprint [`render.yaml`](render.yaml) (region `singapore`, `rootDir: ml_service`, `PYTHON_VERSION=3.11.9`, health check `/health`):
+### 5. Deploy Backend ML ke Cloud (Gratis)
+**Opsi A — Hugging Face Spaces (Gratis tanpa kartu kredit & tanpa install Docker lokal):**
+1. Buat akun gratis di [Hugging Face](https://huggingface.co), lalu pilih **New Space** (SDK: **Docker**, template: **Blank**, Visibility: **Public**).
+2. Buka tab **Files → Add file → Upload files**, lalu unggah 7 file kecil dari `ml_service/` (`Dockerfile`, `.dockerignore`, `README.md`, `requirements.txt`, `main.py`, `schemas.py`, `train_all.py`).
+3. Server Hugging Face akan otomatis membangun Docker image, menjalankan `python train_all.py`, dan menyalakan API di port `7860`.
+4. Salin URL langsung Space (mis. `https://<username>-loka-ml-service.hf.space`) ke `ML_SERVICE_URL` di `.env` atau `--dart-define=ML_SERVICE_URL=...`.
+
+**Opsi B — Render.com (Free Tier via Blueprint):**
+Proyek juga dilengkapi Blueprint [`render.yaml`](render.yaml) (region `singapore`, `rootDir: ml_service`, `PYTHON_VERSION=3.11.9`, health check `/health`):
 1. Hubungkan repository GitHub ini di [Render Dashboard](https://dashboard.render.com/) melalui **New → Blueprint**.
 2. Render akan otomatis membuat service `loka-ml-service`, memasang dependensi, melatih ulang 4 model (`train_all.py`), dan menjalankan `uvicorn`.
 3. Setelah status **Live**, salin URL service (mis. `https://loka-ml-service.onrender.com`) ke `ML_SERVICE_URL` di `.env` atau `--dart-define=ML_SERVICE_URL=...`.
